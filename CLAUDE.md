@@ -49,7 +49,10 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
   integrations.
 - CI: `.github/workflows/build.yml` restores, builds (Release x64), runs
   these tests on `windows-latest` for pushes/PRs to `master`, and uploads
-  the built app as an artifact.
+  the built app as an artifact. Each successful push to `master` then
+  creates the next `vX.Y.Z` tag (patch + 1, first is `v1.0.0`) and a GitHub
+  release with the zipped app and the commit messages since the last tag as
+  notes. To bump major/minor, push a tag like `v1.1.0` by hand first.
 
 ## Architecture (read before changing behavior)
 
