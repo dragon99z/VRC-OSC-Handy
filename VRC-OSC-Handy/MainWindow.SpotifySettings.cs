@@ -13,34 +13,35 @@ namespace VRC_OSC_Handy
     {
         private void PlayNext(object sender, RoutedEventArgs e)
         {
-            if (config.SpotifyConfig.Enabled && spotify != null)
-                spotify.Player.SkipNext();
+            RunSpotifyCommand(s => s.Player.SkipNext());
         }
 
         private void PlayPauseToggle(object sender, RoutedEventArgs e)
         {
-            if (config.SpotifyConfig.Enabled && spotify != null)
-            {
-                var PlayBack = updateSpotify.track;
-                if (PlayBack != null)
-                {
-                    if (PlayBack.IsPlaying)
-                    {
-                        spotify.Player.PausePlayback();
-                    }
-                    else
-                    {
-                        spotify.Player.ResumePlayback();
-                    }
-                }
-            }
-
+            var PlayBack = updateSpotify.track;
+            if (PlayBack != null)
+                RunSpotifyCommand(s => PlayBack.IsPlaying ? s.Player.PausePlayback() : s.Player.ResumePlayback());
         }
 
         private void PlayLast(object sender, RoutedEventArgs e)
         {
-            if (config.SpotifyConfig.Enabled && spotify != null)
-                spotify.Player.SkipPrevious();
+            RunSpotifyCommand(s => s.Player.SkipPrevious());
+        }
+
+        // Awaits the request so failures (e.g. "no active device") are logged here
+        // instead of surfacing later as an unobserved task exception.
+        internal static async void RunSpotifyCommand(System.Func<SpotifyAPI.Web.SpotifyClient, System.Threading.Tasks.Task<bool>> command)
+        {
+            if (!config.SpotifyConfig.Enabled || spotify == null)
+                return;
+            try
+            {
+                await command(spotify);
+            }
+            catch (System.Exception ex)
+            {
+                VRC_OSC_Handy.Logger.DebugLogger.LogWarning($"Spotify command failed: {ex.Message}");
+            }
         }
 
         private void runSpotify_Click(object sender, RoutedEventArgs e)
@@ -58,6 +59,12 @@ namespace VRC_OSC_Handy
                 update();
 
             }
+        }
+
+        public void resetSpotifyConnect()
+        {
+            runSpotify.IsEnabled = true;
+            runSpotify.Foreground = Brushes.Lime;
         }
 
         public void hideSpotifyInput()

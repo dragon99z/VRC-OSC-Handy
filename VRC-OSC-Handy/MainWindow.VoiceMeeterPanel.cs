@@ -26,7 +26,7 @@ namespace VRC_OSC_Handy
         // driven by two small tables below instead of being hand-copied per strip per
         // edition (the old version of this method duplicated the same ~120 lines of
         // control setup 10 times over, once per strip per edition).
-        private sealed class VmEditionLayout
+        internal sealed class VmEditionLayout
         {
             public int StripCount;
             public int AButtonCount;
@@ -40,7 +40,8 @@ namespace VRC_OSC_Handy
             public double GainSliderGapFromValue;
         }
 
-        private static readonly Dictionary<int, VmEditionLayout> vmEditionLayouts = new Dictionary<int, VmEditionLayout>
+        // Also read by VRCOSC.SyncParameter so the avatar sync matches the UI's buttons.
+        internal static readonly Dictionary<int, VmEditionLayout> vmEditionLayouts = new Dictionary<int, VmEditionLayout>
         {
             [1] = new VmEditionLayout // Standard
             {

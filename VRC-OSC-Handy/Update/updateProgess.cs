@@ -53,8 +53,14 @@ namespace VRC_OSC_Handy.Update
             }
         }
 
+        double lastWidth = -1;
+
         public void setProgess(Rectangle bar, double w)
         {
+            if (w == lastWidth)
+                return;
+            lastWidth = w;
+
             var uiAccess = bar.Dispatcher.CheckAccess();
 
             if (uiAccess)
@@ -65,7 +71,7 @@ namespace VRC_OSC_Handy.Update
 
         public void stop()
         {
-            updateToken.Cancel();
+            updateToken?.Cancel();
         }
 
     }

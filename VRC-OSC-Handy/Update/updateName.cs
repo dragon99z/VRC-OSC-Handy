@@ -50,8 +50,14 @@ namespace VRC_OSC_Handy.Update
             }
         }
 
+        string lastSong;
+
         public void WriteSong(TextBlock Song, string song)
         {
+            if (song == lastSong)
+                return;
+            lastSong = song;
+
             void UpdateSongText()
             {
                 Song.Text = song;
@@ -65,6 +71,8 @@ namespace VRC_OSC_Handy.Update
                 Song.Dispatcher.Invoke(UpdateSongText);
         }
 
+        ImageSource lastIcon;
+
         public void ChangeIconEasterEgg(List<SimpleArtist> artists, ImageSource Icon)
         {
             if (Application.Current == null)
@@ -76,6 +84,9 @@ namespace VRC_OSC_Handy.Update
             // a multi-artist track.
             bool isEasterEggArtist = artists.Exists(artist => artist.Id == "6mEQK9m2krja6X1cfsAjfl");
             ImageSource targetIcon = isEasterEggArtist ? ado : image;
+            if (targetIcon == lastIcon)
+                return;
+            lastIcon = targetIcon;
 
             Application.Current.Dispatcher.Invoke((Action)delegate
             {
@@ -87,7 +98,7 @@ namespace VRC_OSC_Handy.Update
 
         public void stop()
         {
-            updateToken.Cancel();
+            updateToken?.Cancel();
         }
 
     }

@@ -38,8 +38,10 @@ namespace VRC_OSC_Handy.CrashHandler
 
         private static void OnTaskSchedulerUnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs e)
         {
-            HandleFatalException("Task Unobserved Exception", e.Exception, "Task Error",
-                $"An unobserved task error occurred:\n\n{e.Exception.Message}", MessageBoxImage.Warning);
+            // Not fatal: a forgotten background request failed. Stopping every loop here
+            // would leave the window open with nothing running, so only log it.
+            LogException("Task Unobserved Exception", e.Exception);
+            Logger.DebugLogger.LogError("Unobserved task exception", e.Exception);
             e.SetObserved();
         }
 

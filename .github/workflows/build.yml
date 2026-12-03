@@ -1,0 +1,39 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # WPF, CefSharp, VoiceMeeter and Whisper runtimes are Windows x64 only.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore VRC-OSC-Handy.sln -p:Platform=x64
+
+      - name: Build
+        run: dotnet build VRC-OSC-Handy.sln -c Release -p:Platform=x64 --no-restore
+
+      - name: Test
+        run: dotnet test VRC-OSC-Handy.sln -c Release -p:Platform=x64 --no-build
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: VRC-OSC-Handy-win-x64
+          path: VRC-OSC-Handy/bin/x64/Release/net10.0-windows/win-x64/
+          if-no-files-found: error

@@ -14,11 +14,11 @@ namespace VRC_OSC_Handy.NAudio
 {
     public class MicrophoneCapture
     {
-        private WaveInEvent waveIn;
+        private volatile WaveInEvent waveIn;
         private WhisperFactory factory;
         private WhisperProcessor processor;
 
-        private int chunkDurationMs = 5000; // 5-second chunks
+        private const int chunkDurationMs = 5000; // 5-second chunks
         private volatile bool isProcessingChunk = false;
 
         public void InitializeWhisper(string modelPath, string lang, bool translate)
@@ -122,29 +122,32 @@ namespace VRC_OSC_Handy.NAudio
             }
         }
 
+        // Blocking; Wisper calls it on its own start/stop queue, never the UI thread.
         public void StopRecording()
         {
-            Task.Run(() =>
+            if (waveIn != null)
             {
-                if (waveIn != null)
-                {
-                    waveIn.StopRecording();
-                }
+                waveIn.StopRecording();
+                // RecordingStopped nulls waveIn after the last DataAvailable has fired.
+                for (int i = 0; i < 40 && waveIn != null; i++)
+                    Thread.Sleep(50);
+            }
 
-                Thread.Sleep(chunkDurationMs);
+            // Don't free the engine under a chunk that is still being transcribed.
+            while (isProcessingChunk)
+                Thread.Sleep(50);
 
-                if (processor != null)
-                {
-                    processor.DisposeAsync().AsTask().GetAwaiter().GetResult(); // wait for the real async dispose instead of firing it and forgetting
-                    processor = null;
-                }
+            if (processor != null)
+            {
+                processor.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                processor = null;
+            }
 
-                if (factory != null)
-                {
-                    factory.Dispose();
-                    factory = null;
-                }
-            });
+            if (factory != null)
+            {
+                factory.Dispose();
+                factory = null;
+            }
             DebugLogger.Log("Recording stopped.");
         }
 

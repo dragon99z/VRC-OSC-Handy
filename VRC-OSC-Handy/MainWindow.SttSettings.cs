@@ -20,40 +20,14 @@ namespace VRC_OSC_Handy
     {
         private void Time_Loaded(object sender, RoutedEventArgs e)
         {
-
-            string pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern;
-
-            bool uses24Hour = !pattern.Contains("tt");
-
             ct = updateToken.Token;
-            TextBlock text = sender as TextBlock;
             Task.Run(() =>
             {
                 while (!ct.IsCancellationRequested)
                 {
-                    var uiAccess = Time.Dispatcher.CheckAccess();
-
-                    if (uiAccess)
-                    {
-                        if (ct.IsCancellationRequested)
-                            break;
-                        if (uses24Hour)
-                            Time.Text = DateTime.Now.ToString("HH:mm:ss");
-                        else
-                            Time.Text = DateTime.Now.ToString("HH:mm:ss tt");
-                    }
-                    else
-                    {
-                        if (ct.IsCancellationRequested)
-                            break;
-                        Time.Dispatcher.Invoke(() =>
-                        {
-                            if (uses24Hour)
-                                Time.Text = DateTime.Now.ToString("HH:mm:ss");
-                            else
-                                Time.Text = DateTime.Now.ToString("HH:mm:ss tt");
-                        });
-                    }
+                    // "T" = the user's Windows long-time format (12/24-hour, separators, AM/PM text).
+                    string now = DateTime.Now.ToString("T");
+                    Time.Dispatcher.Invoke(() => Time.Text = now);
                     Thread.Sleep(250);
                 }
             }, updateToken.Token);
@@ -63,46 +37,22 @@ namespace VRC_OSC_Handy
         {
             ComboBox comboBox = sender as ComboBox;
 
-            if (!Directory.Exists(@"models\"))
-                Directory.CreateDirectory(@"models\");
-
-            bool isEmpty = !Directory.EnumerateFiles(@"models\").Any();
-
-            if (!isEmpty)
+            foreach (string ggmlType in Enum.GetNames(typeof(GgmlType)))
             {
-                var files = Directory
-                .GetFiles(@"models\", "*", SearchOption.AllDirectories)
-                .Select(f => System.IO.Path.GetFileName(f));
-
-                foreach (string ggmlType in Enum.GetNames(typeof(GgmlType)))
+                bool downloaded = File.Exists(Path.Combine(modelsDir, ggmlType + ".bin"));
+                comboBox.Items.Add(new ComboBoxItem
                 {
-                    ComboBoxItem item = new ComboBoxItem();
-                    if (files.Contains(ggmlType + ".bin"))
-                        item.Content = ggmlType;
-                    else
-                        item.Content = ggmlType + " (downloadable)";
-                    item.Tag = ggmlType;
-                    comboBox.Items.Add(item);
-                }
-            }
-            else
-            {
-                foreach (string ggmlType in Enum.GetNames(typeof(GgmlType)))
-                {
-                    ComboBoxItem item = new ComboBoxItem();
-                    item.Content = ggmlType + " (downloadable)";
-                    item.Tag = ggmlType;
-                    comboBox.Items.Add(item);
-                }
+                    Content = downloaded ? ggmlType : ggmlType + " (downloadable)",
+                    Tag = ggmlType,
+                });
             }
             comboBox.SelectedIndex = config.STT.Model;
-
-            ComboBoxItem comboBoxItem = comboBox.Items[comboBox.SelectedIndex] as ComboBoxItem;
-            modelPath = @"models\" + comboBoxItem.Content;
-            if (modelPath.Contains(" (downloadable)"))
-                modelPath = modelPath.Replace(" (downloadable)", "");
-            modelPath = modelPath + ".bin";
+            modelPath = ModelPathFor(comboBox.SelectedItem);
         }
+
+        // Tag holds the bare GgmlType name; Content may carry " (downloadable)".
+        private static string ModelPathFor(object comboBoxItem) =>
+            Path.Combine(modelsDir, (string)((ComboBoxItem)comboBoxItem).Tag + ".bin");
 
         private void STTModels_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -116,17 +66,10 @@ namespace VRC_OSC_Handy
                     wisper.stop();
                 }
 
-                ComboBoxItem comboBoxItem = comboBox.Items[comboBox.SelectedIndex] as ComboBoxItem;
                 config.STT.Model = comboBox.SelectedIndex;
-                if (comboBoxItem.IsLoaded)
-                {
-                    modelPath = @"models\" + comboBoxItem.Content;
-                    if (modelPath.Contains(" (downloadable)"))
-                        modelPath = modelPath.Replace(" (downloadable)", "");
-                    modelPath = modelPath + ".bin";
-                    if (wasRunning)
-                        wisper.start(modelPath, MicrophoneCapture.LANGUAGES.Keys.ElementAt(config.STT.Language), config.STT.Translate);
-                }
+                modelPath = ModelPathFor(comboBox.SelectedItem);
+                if (wasRunning)
+                    wisper.start(modelPath, MicrophoneCapture.LANGUAGES.Keys.ElementAt(config.STT.Language), config.STT.Translate);
             }
 
         }
@@ -135,9 +78,7 @@ namespace VRC_OSC_Handy
         {
             if (wisper.isRunning)
             {
-                wisper.stop();
-                STTRunning.Text = "STT is not active";
-                STTRunning.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 0, 0));
+                wisper.stop(); // sets the "not active" label itself
             }
             else
             {
@@ -166,7 +107,6 @@ namespace VRC_OSC_Handy
             ComboBox comboBox = sender as ComboBox;
             if (comboBox.IsLoaded)
             {
-                ComboBoxItem comboBoxItem = comboBox.Items[comboBox.SelectedIndex] as ComboBoxItem;
                 config.STT.Language = comboBox.SelectedIndex;
                 bool wasRunning = false;
                 if (wisper.isRunning)

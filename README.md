@@ -250,7 +250,7 @@ see `CLAUDE.md`'s Architecture section for exactly what lives where.
 ## Enabling Spotify
 
 1. Go to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create a new application.
-2. Set the redirect URI to exactly `http://localhost:5656/callback` — the app's embedded auth server is hard-coded to that port, so it must match.
+2. Set the redirect URI to exactly `http://127.0.0.1:5656/callback` — the app's embedded auth server is hard-coded to that address and port, so it must match. (Spotify rejects `localhost` redirect URIs as insecure; use the IP literal.)
 3. In VRC-OSC-Handy's Settings panel, enter your **Client ID** and **Client Secret** (this saves them into `config.json` for you).
 4. Click **Connect Spotify** — an embedded browser window will open for login.
 

@@ -12,8 +12,8 @@ namespace VRC_OSC_Handy.Logger
 
         static DebugLogger()
         {
-            if (!Directory.Exists(LogDirectory))
-                Directory.CreateDirectory(LogDirectory);
+            // An unwritable install folder (e.g. Program Files) must not make every log call throw.
+            try { Directory.CreateDirectory(LogDirectory); } catch { }
         }
 
         public static void Log(string message)
@@ -38,7 +38,9 @@ namespace VRC_OSC_Handy.Logger
 
             lock (_lock)
             {
-                File.AppendAllText(LogFilePath, logEntry + Environment.NewLine);
+                try { File.AppendAllText(LogFilePath, logEntry + Environment.NewLine); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
 
             Debug.WriteLine(logEntry);

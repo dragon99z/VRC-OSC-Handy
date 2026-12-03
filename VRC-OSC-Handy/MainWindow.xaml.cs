@@ -26,7 +26,6 @@ namespace VRC_OSC_Handy
         public static SpotifyClient spotify;
         public static JObject vrcJson;
         public static VRCParameterConfig vrcConfig;
-        public static JObject configJson;
         public static InterfaceConfig config;
         public static double songTextWidth = 105;
         public static RemoteControle remoteControle;
@@ -48,7 +47,10 @@ namespace VRC_OSC_Handy
 
         public static string cfg_path = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) + "/VRC Handy/";
 
-        public static string modelPath = @"models\Base.bin";
+        // Next to the exe, not the working directory: autostart or a shortcut may start
+        // the app elsewhere, which used to hide (and re-download) existing models.
+        public static readonly string modelsDir = Path.Combine(AppContext.BaseDirectory, "models");
+        public static string modelPath = Path.Combine(modelsDir, "Base.bin");
 
         private const string SpotifyClientIDPlaceholder = "your-client-id";
         private const string SpotifyClientSecretPlaceholder = "your-client-secret";
@@ -69,7 +71,7 @@ namespace VRC_OSC_Handy
             genConfig("vrc_config.json", out vrcJson);
             vrcConfig = vrcJson.ToObject<VRCParameterConfig>();
 
-            genConfig("config.json", out configJson);
+            genConfig("config.json", out JObject configJson);
             config = configJson.ToObject<InterfaceConfig>();
 
             try
@@ -109,7 +111,7 @@ namespace VRC_OSC_Handy
             }
 
 
-            osc.Run(remoteControle, spotify, wisper, modelPath);
+            osc.Run(remoteControle);
         }
 
         private void Grid_MouseMove(object sender, MouseEventArgs e)
@@ -124,8 +126,15 @@ namespace VRC_OSC_Handy
             ps.MoveParticleLine();
         }
 
+        static bool spotifyLoopsStarted;
+
+        // The loops read MainWindow.spotify on every pass, so one set serves every login attempt.
         private void update()
         {
+            if (spotifyLoopsStarted)
+                return;
+            spotifyLoopsStarted = true;
+
             updateSpotify.run(spotify);
 
             updateName.run(Song, this.Icon);

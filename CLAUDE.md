@@ -10,7 +10,7 @@ project (`VRC-OSC-Handy.csproj`) is under `VRC-OSC-Handy/`; a small xunit test
 project (`VRC-OSC-Handy.Tests/`) sits alongside it, covering only the pure
 helper methods (`VRCOSC.TranslateValue`/`ReverseTranslateValue`/
 `GenerateProgressBar`, `MicrophoneCapture.LANGUAGES`/`TO_LANGUAGE_CODE`) — see
-"Tests" below. There is still no CI. The build/runtime target is Windows x64
+"Tests" below. CI is `.github/workflows/build.yml` (see "Tests"). The build/runtime target is Windows x64
 because of WPF, CefSharp, VoiceMeeter native API access, and Whisper CUDA
 runtimes.
 
@@ -42,11 +42,14 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
 - Coverage is intentionally narrow: `VRCOSCTests.cs` exercises `VRCOSC`'s pure
   math/formatting helpers, and `LanguageMappingTests.cs` checks the
   `MicrophoneCapture.LANGUAGES`/`TO_LANGUAGE_CODE` dictionaries stay
-  consistent. Nothing that touches OSC sockets, Spotify, VoiceMeeter, or
+  consistent, and `ConfigFileTests.cs` covers the startup config migration
+  (`Config/ConfigFile.MergeDefaults`). Nothing that touches OSC sockets, Spotify, VoiceMeeter, or
   Whisper is under test — those need real hardware/services. Follow this
   pattern (pure-function unit tests only) rather than trying to mock the
   integrations.
-- Still no CI wired up to run this project automatically.
+- CI: `.github/workflows/build.yml` restores, builds (Release x64), runs
+  these tests on `windows-latest` for pushes/PRs to `master`, and uploads
+  the built app as an artifact.
 
 ## Architecture (read before changing behavior)
 
@@ -208,6 +211,24 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
   failure, leaves `remoteControle` `null`, and logs a warning; every read of
   `remoteControle` elsewhere is null-guarded (see "Known design constraints"
   above for exactly where).
+
+- Spotify: the redirect URI is `http://127.0.0.1:5656/callback` (Spotify
+  rejects `localhost` as insecure). The client uses
+  `AuthorizationCodeAuthenticator` so the 1-hour token refreshes itself.
+  `Cef.Initialize` is guarded (once per process), a failed/closed login
+  re-enables the Connect button, and the polling loops start only once.
+- Unobserved task exceptions are only logged now; they used to run
+  `stopAll()` and leave a window with nothing running.
+- The OSC parameter handler runs on the OSC receive thread and catches
+  everything (an escaping exception ended the process). It is attached to
+  the avatar loaded at startup, not only on avatar change.
+- The chatbox clock and STT no longer require Spotify to be playing; STT
+  shows only the latest transcript (it used to grow past VRChat's limit).
+- `Wisper` runs start/stop in order on one task chain, so a restart can't
+  free the engine the new start created; start failures reset the label.
+- Config writes go through `ConfigFile.WriteAtomic` (temp file + move).
+- Models live in `<exe dir>\models` (`MainWindow.modelsDir`), not the
+  working directory.
 
 ## NuGet packages
 

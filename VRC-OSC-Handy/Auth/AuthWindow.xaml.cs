@@ -26,6 +26,8 @@ namespace VRC_OSC_Handy.Auth
         private void Close(object sender, RoutedEventArgs e)
         {
             Hide();
+            // Closing the login window abandons the login; let the user try again.
+            (Application.Current.MainWindow as MainWindow)?.resetSpotifyConnect();
         }
 
         private void Minimize(object sender, RoutedEventArgs e)
@@ -59,7 +61,9 @@ namespace VRC_OSC_Handy.Auth
             // Don't use a proxy server, always make direct connections. Overrides any other proxy server flags that are passed.
             // Slightly improves Cef initialize time as it won't attempt to resolve a proxy
             settings.CefCommandLineArgs.Add("no-proxy-server");
-            Cef.Initialize(settings);
+            // Cef can only be initialized once per process; every login attempt creates a new AuthWindow.
+            if (Cef.IsInitialized != true)
+                Cef.Initialize(settings);
         }
 
     }

@@ -65,11 +65,13 @@ namespace VRC_OSC_Handy.VoiceMeeter
 
         public void UpdateParams(RemoteApiWrapper remoteApi)
         {
+            bool firstPass = true;
             while (!ct.IsCancellationRequested)
             {
-                remoteApi.IsParametersDirty();
+                // 1 = something changed since the last call; skip the UI pass otherwise.
+                bool dirty = remoteApi.IsParametersDirty() == 1;
                 vmrApi.GetVoicemeeterType(out type);
-                if (Application.Current != null)
+                if ((dirty || firstPass) && Application.Current != null)
                     Application.Current.Dispatcher.Invoke((Action)delegate
                     {
                         if (Application.Current.MainWindow != null)
@@ -103,6 +105,7 @@ namespace VRC_OSC_Handy.VoiceMeeter
 
 
                     });
+                firstPass = false;
                 Thread.Sleep(50);
             }
 

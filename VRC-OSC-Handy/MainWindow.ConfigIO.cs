@@ -2,6 +2,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.IO;
 using System.Reflection;
+using VRC_OSC_Handy.Config;
 
 namespace VRC_OSC_Handy
 {
@@ -24,27 +25,13 @@ namespace VRC_OSC_Handy
                 using (StreamReader file = File.OpenText(cfg_path + filename))
                 using (JsonTextReader reader = new JsonTextReader(file))
                 {
-                    string result = recourceReader.ReadToEnd();
-                    JObject internCFG = JObject.Parse(result);
+                    JObject internCFG = JObject.Parse(recourceReader.ReadToEnd());
                     json = (JObject)JToken.ReadFrom(reader);
-
-                    foreach (var item in internCFG)
-                    {
-                        foreach (var item1 in (JObject)item.Value)
-                        {
-                            JObject objetc = (JObject)json[item.Key];
-                            if (!objetc.ContainsKey(item1.Key))
-                            {
-                                objetc.Add(item1.Key, item1.Value);
-                                json[item.Key] = objetc;
-                                newValues = true;
-                            }
-                        }
-                    }
+                    newValues = ConfigFile.MergeDefaults(internCFG, json);
                 }
 
                 if (newValues)
-                    File.WriteAllText(cfg_path + filename, json.ToString());
+                    ConfigFile.WriteAtomic(cfg_path + filename, json.ToString());
             }
             else
             {
@@ -56,40 +43,31 @@ namespace VRC_OSC_Handy
                 {
                     string result = reader.ReadToEnd();
                     json = JObject.Parse(result);
-                    File.WriteAllText(cfg_path + filename, json.ToString());
+                    ConfigFile.WriteAtomic(cfg_path + filename, json.ToString());
                 }
             }
         }
 
         public static void stopAll()
         {
-            if (config.SpotifyConfig.Enabled && spotify != null)
-            {
-                updateName.stop();
-
-                updateProgess.stop();
-
-                updateSpotify.stop();
-            }
+            // Each stop() is a no-op if its loop was never started.
+            updateName.stop();
+            updateProgess.stop();
+            updateSpotify.stop();
 
             osc.stop();
-
 
             updateToken.Cancel();
             updateVMToken.Cancel();
             remoteControle?.LogOut(); // null when VoiceMeeter isn't installed (see MainWindow ctor)
-            if (wisper.isRunning)
+            if (wisper != null && wisper.isRunning)
                 wisper.stop();
-
         }
 
         public static void saveAll()
         {
-            var vrcJsonString = JsonConvert.SerializeObject(vrcConfig, Formatting.Indented);
-            File.WriteAllText(cfg_path + "vrc_config.json", vrcJsonString);
-
-            var configJsonString = JsonConvert.SerializeObject(config, Formatting.Indented);
-            File.WriteAllText(cfg_path + "config.json", configJsonString);
+            ConfigFile.WriteAtomic(cfg_path + "vrc_config.json", JsonConvert.SerializeObject(vrcConfig, Formatting.Indented));
+            ConfigFile.WriteAtomic(cfg_path + "config.json", JsonConvert.SerializeObject(config, Formatting.Indented));
         }
     }
 }

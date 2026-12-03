@@ -15,8 +15,9 @@ architectural walkthrough; this file is the quick operational contract.
   math/formatting helpers, `MicrophoneCapture`'s language dictionaries) —
   nothing that touches OSC/Spotify/VoiceMeeter/Whisper. Add tests there when
   you touch similar pure logic; don't invent a *second* test project, and
-  don't try to unit-test the hardware/network-facing integrations. There's
-  still no CI to run it automatically.
+  don't try to unit-test the hardware/network-facing integrations. CI
+  (`.github/workflows/build.yml`) builds and runs it on every push/PR to
+  `master`.
 - Restore is via SDK-style `<PackageReference>` entries in
   `VRC-OSC-Handy/VRC-OSC-Handy.csproj`. Do not reintroduce `packages.config` or
   the old Framework-style project.

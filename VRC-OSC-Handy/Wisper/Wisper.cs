@@ -1,102 +1,115 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using VRC_OSC_Handy.Logger;
 using VRC_OSC_Handy.NAudio;
+using VRC_OSC_Handy.Osc;
 using Whisper.net.Ggml;
-
-
 
 namespace VRC_OSC_Handy.Wis
 {
     public class Wisper
     {
-
-        CancellationTokenSource WisperToken = new CancellationTokenSource();
-        CancellationToken wisper_ct;
         MicrophoneCapture whisper = new MicrophoneCapture();
 
-        public bool isRunning = false;
+        // Every start/stop runs in order on this chain, so a restart (model or
+        // language change) can never free the engine the new start just created.
+        readonly object gate = new object();
+        Task queue = Task.CompletedTask;
 
-        public Wisper()
+        // True from start() until stop(), including while the model loads, so a
+        // second click during loading stops instead of starting a second engine.
+        public volatile bool isRunning = false;
+
+        void Enqueue(Action action)
         {
-            wisper_ct = WisperToken.Token;
+            lock (gate)
+                queue = queue.ContinueWith(_ => action(), TaskScheduler.Default);
         }
 
-        public static string FirstCharToUpper(string input)
+        public void start(string modelPath, string lang = "auto", bool translate = false)
         {
-            if (String.IsNullOrEmpty(input))
-                throw new ArgumentException("ARGH!");
-            return input.First().ToString().ToUpper() + input.Substring(1);
-        }
-
-        public void start(string modelPath = @"models\Base.bin", string lang = "auto", bool translate = false)
-        {
-            Task.Run(() => run(modelPath, lang, translate), WisperToken.Token);
-        }
-
-        public void run(string modelPath, string lang, bool translate)
-        {
-            if (!File.Exists(modelPath))
-            {
-                string modelName = modelPath.Replace(".bin", "");
-                modelName = modelName.Replace(@"models\", "");
-
-                DownloadModel(modelPath, (GgmlType)Enum.Parse(typeof(GgmlType), modelName)).GetAwaiter().GetResult();
-                DebugLogger.Log(modelName + " downloaded!");
-                if (Application.Current != null)
-                    Application.Current.Dispatcher.Invoke((Action)delegate
-                    {
-                        MainWindow main = Application.Current.MainWindow as MainWindow;
-                        reloadModelList(main.STTModels, modelName);
-
-                    });
-            }
-
-            Thread.Sleep(5000);
-            whisper.InitializeWhisper(modelPath, lang, translate); // Path to your model
-            whisper.StartRecording();
+            if (isRunning)
+                return;
             isRunning = true;
-
-            if (Application.Current != null)
-                Application.Current.Dispatcher.Invoke((Action)delegate
-                {
-                    MainWindow main = Application.Current.MainWindow as MainWindow;
-                    main.STTRunning.Text = "STT is active";
-                    main.STTRunning.Foreground = new SolidColorBrush(Color.FromArgb(255, 0, 255, 0));
-
-                });
+            Enqueue(() => run(modelPath, lang, translate));
         }
 
+        public void stop()
+        {
+            if (!isRunning)
+                return;
+            isRunning = false;
+            VRCOSC.msgSst = null;
+            Enqueue(() =>
+            {
+                try
+                {
+                    whisper.StopRecording();
+                }
+                catch (Exception ex)
+                {
+                    DebugLogger.LogError("Stopping STT failed", ex);
+                }
+            });
+            SetStatus("STT is not active", Color.FromArgb(255, 255, 0, 0));
+        }
+
+        private void run(string modelPath, string lang, bool translate)
+        {
+            if (!isRunning)
+                return; // stopped again before this start got its turn
+
+            try
+            {
+                if (!File.Exists(modelPath))
+                {
+                    string modelName = Path.GetFileNameWithoutExtension(modelPath);
+                    Directory.CreateDirectory(Path.GetDirectoryName(modelPath));
+
+                    DownloadModel(modelPath, (GgmlType)Enum.Parse(typeof(GgmlType), modelName)).GetAwaiter().GetResult();
+                    DebugLogger.Log(modelName + " downloaded!");
+                    Application.Current?.Dispatcher.Invoke(() =>
+                        reloadModelList((Application.Current.MainWindow as MainWindow).STTModels, modelName));
+                }
+
+                whisper.InitializeWhisper(modelPath, lang, translate);
+                whisper.StartRecording();
+                SetStatus("STT is active", Color.FromArgb(255, 0, 255, 0));
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogError("Starting STT failed", ex);
+                isRunning = false;
+                try { whisper.StopRecording(); } catch { /* best-effort cleanup of a half-started engine */ }
+                SetStatus("STT failed (see log)", Color.FromArgb(255, 255, 0, 0));
+            }
+        }
+
+        private static void SetStatus(string text, Color color)
+        {
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                if (Application.Current.MainWindow is MainWindow main)
+                {
+                    main.STTRunning.Text = text;
+                    main.STTRunning.Foreground = new SolidColorBrush(color);
+                }
+            });
+        }
+
+        // Drops the "(downloadable)" suffix from a model that was just downloaded.
         public void reloadModelList(ComboBox comboBox, string modelName)
         {
-
-            if (!Directory.Exists(@"models\"))
-                Directory.CreateDirectory(@"models\");
-
-            bool isEmpty = !Directory.EnumerateFiles(@"models\").Any();
-
-            if (!isEmpty)
+            foreach (ComboBoxItem item in comboBox.Items)
             {
-                var files = Directory
-                .GetFiles(@"models\", "*", SearchOption.AllDirectories)
-                .Select(f => System.IO.Path.GetFileName(f));
-
-                for (int i = 0; i < comboBox.Items.Count; i++)
+                if (item.Content as string == modelName + " (downloadable)")
                 {
-                    ComboBoxItem item = comboBox.Items[i] as ComboBoxItem;
-                    string model = item.Content as string;
-                    DebugLogger.Log(model);
-                    if (model == modelName + " (downloadable)")
-                    {
-                        item.Content = modelName;
-                        break;
-                    }
+                    item.Content = modelName;
+                    break;
                 }
             }
         }
@@ -104,17 +117,14 @@ namespace VRC_OSC_Handy.Wis
         private static async Task DownloadModel(string fileName, GgmlType ggmlType)
         {
             DebugLogger.Log($"Downloading Model {fileName}");
+            // Download to a temp file so an interrupted download isn't mistaken for a model next time.
+            string tmp = fileName + ".download";
             using (var modelStream = await WhisperGgmlDownloader.Default.GetGgmlModelAsync(ggmlType))
-            using (var fileWriter = File.OpenWrite(fileName))
+            using (var fileWriter = File.Create(tmp))
             {
                 await modelStream.CopyToAsync(fileWriter);
             }
-        }
-
-        public void stop()
-        {
-            whisper.StopRecording();
-            isRunning = false;
+            File.Move(tmp, fileName, true);
         }
     }
 }
