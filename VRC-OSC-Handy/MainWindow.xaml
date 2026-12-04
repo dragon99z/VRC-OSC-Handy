@@ -29,7 +29,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
                         <Border CornerRadius="10" Name="Border" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Margin="{TemplateBinding Padding}" />
+                            <ContentPresenter RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Margin="{TemplateBinding Padding}" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Button.IsMouseOver" Value="True">
@@ -298,7 +298,8 @@
                                 <!--                                   your color here -->
                                 <Path Stretch="Uniform" Width="15" Height="10" Fill="Lime" Name="eliCheck" Data="F1 M 9.97498,1.22334L 4.6983,9.09834L 4.52164,9.09834L 0,5.19331L 1.27664,3.52165L 4.255,6.08833L 8.33331,1.52588e-005L 9.97498,1.22334 Z " Visibility="Collapsed"/>
                             </Border>
-                            <TextBlock Margin="5,0,0,0"  VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" Text="{TemplateBinding Content}"></TextBlock>
+                            <!-- ContentPresenter, not TextBlock, so "_" marks an Alt access key like everywhere else. -->
+                            <ContentPresenter Margin="5,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -331,7 +332,7 @@
             <Button Content="🗕" AutomationProperties.Name="Minimize" ToolTip="Minimize" HorizontalAlignment="Right" VerticalAlignment="Top" Width="30" Height="30" RenderTransformOrigin="0,0" Background="#00000000" Foreground="Lime" BorderBrush="{x:Null}" Click="Minimize" Margin="0,0,30,0" Style="{StaticResource RoundedButton}"/>
             <Rectangle Height="30" Margin="0,0,0,0" VerticalAlignment="Top" Width="740" Fill="#00000000" MouseDown="DragWindow" HorizontalAlignment="Left"/>
             <TextBlock Text="Current Avatar:" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10,7.5,0,0" Foreground="Lime"/>
-            <TextBlock x:Name="CurrentAvatar" Text="None" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="94,7.5,0,0" Foreground="#FFFF5555"/>
+            <TextBlock x:Name="CurrentAvatar" Text="None" AutomationProperties.Name="Current avatar" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="94,7.5,0,0" Foreground="#FFFF5555"/>
             <Rectangle Height="5" Margin="0,30,0,415" Fill="Lime"/>
             <Rectangle Height="395" Fill="Lime" Width="5" Margin="0,0,0,-35"/>
             <Grid x:Name="Spotify_Controller" Margin="10,45,410,235">
@@ -344,7 +345,7 @@
                 <TextBlock x:Name="SotifyClientSecretText" HorizontalAlignment="Left" Margin="10,110,0,0" TextWrapping="Wrap" Text="ClientSecret" VerticalAlignment="Top"/>
                 <controls:MaskedTextBox x:Name="SotifyClientID" AutomationProperties.Name="Spotify client ID" HorizontalAlignment="Left" Margin="150,85,0,0" VerticalAlignment="Top" Width="220" Height="20" Background="{x:Null}" Foreground="Lime" LostFocus="SotifyClientID_LostFocus" Loaded="SotifyClientID_Loaded" IsMasked="True" PlaceholderText="your-client-id"/>
                 <controls:MaskedTextBox x:Name="SotifyClientSecret" AutomationProperties.Name="Spotify client secret" HorizontalAlignment="Left" Margin="150,110,0,0" VerticalAlignment="Top" Width="220" Height="20" Background="{x:Null}" Foreground="Lime" LostFocus="SotifyClientSecret_LostFocus" Loaded="SotifyClientSecret_Loaded" IsMasked="True" PlaceholderText="your-client-secret"/>
-                <Button x:Name="runSpotify" Content="Launch Spotify" VerticalAlignment="Top" Margin="150,135,10,0" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Background="#00000000" Foreground="Lime" IsEnabled="True" Click="runSpotify_Click"/>
+                <Button x:Name="runSpotify" Content="Launch _Spotify" VerticalAlignment="Top" Margin="150,135,10,0" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Background="#00000000" Foreground="Lime" IsEnabled="True" Click="runSpotify_Click"/>
 
             </Grid>
             <Rectangle Height="5" Margin="10,220,410,225" Fill="Lime"/>
@@ -353,21 +354,21 @@
                 <Rectangle Height="5" Fill="Lime" Margin="0,40,0,166" Width="360"/>
                 <TextBlock x:Name="STT" Text="STT" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,52,0,0" FontSize="18"/>
 
-                <Button x:Name="STTEnable" Uid="Other.STT" Content="Enable STT" AutomationProperties.Name="Turn speech-to-text on or off" ToolTip="Turn speech-to-text on or off (right-click: OSC parameter)" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,53,10,0" Background="#00000000" Foreground="Lime" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Click="STTEnablex_Click" MouseRightButtonDown="setVRCParameterOther" Height="20" Width="60"/>
-                <TextBlock x:Name="STTRunning" Text="STT is not active" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,55,80,0" FontSize="12" Foreground="#FFFF5555" Height="20"/>
+                <Button x:Name="STTEnable" Uid="Other.STT" Content="_Enable STT" AutomationProperties.Name="Turn speech-to-text on or off" ToolTip="Turn speech-to-text on or off (right-click: OSC parameter)" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,53,10,0" Background="#00000000" Foreground="Lime" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Click="STTEnablex_Click" MouseRightButtonDown="setVRCParameterOther" Height="20" Width="60"/>
+                <TextBlock x:Name="STTRunning" Text="STT is not active" AutomationProperties.Name="Speech-to-text status" AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,55,80,0" FontSize="12" Foreground="#FFFF5555" Height="20"/>
                 <ComboBox x:Name="STTModels" AutomationProperties.Name="Speech-to-text model" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="18" Width="254" Margin="115,80,0,0" Loaded="STTModels_Loaded" SelectionChanged="STTModels_SelectionChanged"/>
-                <TextBlock Text="Model" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,83,0,0" FontSize="18"/>
+                <Label Content="_Model" Target="{Binding ElementName=STTModels}" Padding="0" Foreground="Lime" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,83,0,0" FontSize="18"/>
                 <ComboBox x:Name="STTLanguage" AutomationProperties.Name="Spoken language" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="18" Width="150" Margin="115,120,0,0" Loaded="STTLanguage_Loaded" SelectionChanged="STTLanguage_SelectionChanged"/>
-                <TextBlock Text="Language" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,123,0,0" FontSize="18"/>
+                <Label Content="_Language" Target="{Binding ElementName=STTLanguage}" Padding="0" Foreground="Lime" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,123,0,0" FontSize="18"/>
                 <!-- Third row in the Model/Language pattern: label at 10, dropdown at 115.
                      "Get CUDA" takes space from the dropdown only while it is shown. -->
-                <TextBlock Text="Runs on" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,163,0,0" FontSize="18"/>
+                <Label Content="_Runs on" Target="{Binding ElementName=STTRuntime}" Padding="0" Foreground="Lime" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,163,0,0" FontSize="18"/>
                 <DockPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="115,160,0,0" Width="254">
-                    <Button x:Name="STTCudaDownload" DockPanel.Dock="Right" Content="Get CUDA" Margin="6,0,0,0" Height="20" Width="65" Visibility="Collapsed" Background="#00000000" Foreground="Lime" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Click="STTCudaDownload_Click" ToolTip="Your NVIDIA GPU can run speech-to-text faster with the CUDA Toolkit 13. Opens NVIDIA's download page; restart the app after installing."/>
+                    <Button x:Name="STTCudaDownload" DockPanel.Dock="Right" Content="_Get CUDA" Margin="6,0,0,0" Height="20" Width="65" Visibility="Collapsed" Background="#00000000" Foreground="Lime" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Click="STTCudaDownload_Click" ToolTip="Your NVIDIA GPU can run speech-to-text faster with the CUDA Toolkit 13. Opens NVIDIA's download page; restart the app after installing."/>
                     <ComboBox x:Name="STTRuntime" AutomationProperties.Name="Speech-to-text runs on" FontSize="18" Loaded="STTRuntime_Loaded" SelectionChanged="STTRuntime_SelectionChanged" ToolTip="Where speech-to-text runs. GPU is much faster; Vulkan works with AMD, Intel and older NVIDIA cards."/>
                 </DockPanel>
                 <!-- Next to Language (it translates the spoken language) so the Runs on row fits below. -->
-                <CheckBox x:Name="STTTranslate" Content="To English" Margin="271,125,0,0" ToolTip="Translate the speech to English" Background="{x:Null}" Foreground="Lime" IsChecked="False" BorderBrush="Lime" Style="{StaticResource CustomCheckBox}" FontSize="18" HorizontalAlignment="Left" VerticalAlignment="Top" Loaded="STTTranslate_Loaded" Unchecked="STTTranslate_Unchecked" Checked="STTTranslate_Checked"/>
+                <CheckBox x:Name="STTTranslate" Content="_To English" Margin="271,125,0,0" ToolTip="Translate the speech to English" Background="{x:Null}" Foreground="Lime" IsChecked="False" BorderBrush="Lime" Style="{StaticResource CustomCheckBox}" FontSize="18" HorizontalAlignment="Left" VerticalAlignment="Top" Loaded="STTTranslate_Loaded" Unchecked="STTTranslate_Unchecked" Checked="STTTranslate_Checked"/>
             </Grid>
             <Grid x:Name="VM_Controller" Margin="410,45,10,10" Loaded="VM_Controller_Loaded"/>
         </Grid>

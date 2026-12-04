@@ -27,6 +27,9 @@ namespace VRC_OSC_Handy
             TextBox ParameterBox = new TextBox();
             ParameterBox.Text = token.ToString();
             ParameterBox.Uid = jsonPath;
+            ParameterBox.Tag = element; // focus goes back here when the box closes
+            System.Windows.Automation.AutomationProperties.SetName(ParameterBox,
+                $"OSC parameter for {System.Windows.Automation.AutomationProperties.GetName(element)}".TrimEnd());
             ParameterBox.Width = 100;
             ParameterBox.Height = 30;
             ParameterBox.HorizontalAlignment = alignment;
@@ -116,30 +119,34 @@ namespace VRC_OSC_Handy
         // Committing (Enter) or cancelling (Escape) an edit from ShowParameterEditor
         // above writes the value back to vrc_config.json and removes the text box.
         // These three differ only in which panel the box came from.
-        private void HideParameterEditor(TextBox parameterBox, Panel controller)
+        private void HideParameterEditor(TextBox parameterBox, Panel controller, Key key)
         {
-            string[] path = parameterBox.Uid.Split('.');
-            vrcJson[path[0]][path[1]] = parameterBox.Text;
-            vrcConfig = vrcJson.ToObject<VRCParameterConfig>();
+            if (key == Key.Enter) // Escape cancels the edit
+            {
+                string[] path = parameterBox.Uid.Split('.');
+                vrcJson[path[0]][path[1]] = parameterBox.Text;
+                vrcConfig = vrcJson.ToObject<VRCParameterConfig>();
+            }
             controller.Children.Remove(parameterBox);
+            (parameterBox.Tag as UIElement)?.Focus();
         }
 
         private void ParameterInputUpdateMV(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter || e.Key == Key.Escape)
-                HideParameterEditor((TextBox)sender, VM_Controller);
+                HideParameterEditor((TextBox)sender, VM_Controller, e.Key);
         }
 
         private void ParameterInputUpdateSpotify(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter || e.Key == Key.Escape)
-                HideParameterEditor((TextBox)sender, Spotify_Controller);
+                HideParameterEditor((TextBox)sender, Spotify_Controller, e.Key);
         }
 
         private void ParameterInputUpdateOther(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter || e.Key == Key.Escape)
-                HideParameterEditor((TextBox)sender, Other_Controller);
+                HideParameterEditor((TextBox)sender, Other_Controller, e.Key);
         }
     }
 }

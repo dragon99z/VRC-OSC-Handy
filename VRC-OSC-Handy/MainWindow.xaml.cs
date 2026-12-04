@@ -93,6 +93,7 @@ namespace VRC_OSC_Handy
             }
             wisper = new Wisper();
             InitializeComponent();
+            AnnounceStatusChanges();
             this.Icon = ByteImageConverter.ByteToImage(Properties.Resources.image);
         }
 
