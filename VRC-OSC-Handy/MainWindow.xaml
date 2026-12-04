@@ -6,13 +6,25 @@
         xmlns:local="clr-namespace:VRC_OSC_Handy"
         xmlns:controls="clr-namespace:VRC_OSC_Handy.Controls"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800" Loaded="Window_Loaded" ResizeMode="NoResize" AllowsTransparency="True" WindowStyle="None" Background="{x:Null}" Foreground="Lime" Closing="Window_Closing">
+        Title="VRC OSC Handy" Height="450" Width="800" Loaded="Window_Loaded" PreviewKeyDown="Window_PreviewKeyDown" ResizeMode="NoResize" AllowsTransparency="True" WindowStyle="None" Background="{x:Null}" Foreground="Lime" Closing="Window_Closing">
 
     <Window.Resources>
         <Style TargetType="{x:Type controls:MaskedTextBox}"
            BasedOn="{StaticResource {x:Type TextBox}}" />
         
+        <!-- Keyboard focus outline (Tab only, not mouse). The default one is black and invisible on this background. -->
+        <Style x:Key="LimeFocusVisual">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="-2" RadiusX="4" RadiusY="4" Stroke="Lime" StrokeThickness="1" StrokeDashArray="2 2" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style  x:Key="RoundedButton" TargetType="{x:Type Button}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource LimeFocusVisual}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
@@ -22,6 +34,12 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="Button.IsMouseOver" Value="True">
                                 <Setter TargetName="Border" Property="Background" Value="#7F505050" />
+                            </Trigger>
+                            <Trigger Property="Button.IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#BF606060" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -89,7 +107,7 @@
         </ControlTemplate>
 
         <Style x:Key="Horizontal_Slider" TargetType="Slider">
-            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource LimeFocusVisual}"/>
             <Setter Property="SnapsToDevicePixels" Value="true" />
             <Setter Property="OverridesDefaultStyle" Value="true" />
             <Style.Triggers>
@@ -159,6 +177,7 @@
             <Setter Property="MinWidth" Value="120"/>
             <Setter Property="MinHeight" Value="20"/>
             <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource LimeFocusVisual}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ComboBox}">
@@ -270,6 +289,7 @@
             <Setter Property="BorderBrush" Value="#FF262E34"/>
             <Setter Property="Foreground" Value="#FF262E34"/>
             <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource LimeFocusVisual}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type CheckBox}">
@@ -307,23 +327,23 @@
         <Grid MouseMove="Grid_MouseMove">
             <Grid Name="grid_lineContainer"/>
             <Canvas Name="cvs_particleContainer"/>
-            <Button Content="🗙" HorizontalAlignment="Right" Margin="0,0,0,0" VerticalAlignment="Top" Width="30" Height="30" RenderTransformOrigin="0,0" Background="#00000000" Foreground="Lime" Click="WindowClose" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}"/>
-            <Button Content="🗕" HorizontalAlignment="Right" VerticalAlignment="Top" Width="30" Height="30" RenderTransformOrigin="0,0" Background="#00000000" Foreground="Lime" BorderBrush="{x:Null}" Click="Minimize" Margin="0,0,30,0" Style="{StaticResource RoundedButton}"/>
+            <Button Content="🗙" AutomationProperties.Name="Close" ToolTip="Close" HorizontalAlignment="Right" Margin="0,0,0,0" VerticalAlignment="Top" Width="30" Height="30" RenderTransformOrigin="0,0" Background="#00000000" Foreground="Lime" Click="WindowClose" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}"/>
+            <Button Content="🗕" AutomationProperties.Name="Minimize" ToolTip="Minimize" HorizontalAlignment="Right" VerticalAlignment="Top" Width="30" Height="30" RenderTransformOrigin="0,0" Background="#00000000" Foreground="Lime" BorderBrush="{x:Null}" Click="Minimize" Margin="0,0,30,0" Style="{StaticResource RoundedButton}"/>
             <Rectangle Height="30" Margin="0,0,0,0" VerticalAlignment="Top" Width="740" Fill="#00000000" MouseDown="DragWindow" HorizontalAlignment="Left"/>
             <TextBlock Text="Current Avatar:" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10,7.5,0,0" Foreground="Lime"/>
-            <TextBlock x:Name="CurrentAvatar" Text="None" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="94,7.5,0,0" Foreground="Red"/>
+            <TextBlock x:Name="CurrentAvatar" Text="None" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="94,7.5,0,0" Foreground="#FFFF5555"/>
             <Rectangle Height="5" Margin="0,30,0,415" Fill="Lime"/>
             <Rectangle Height="395" Fill="Lime" Width="5" Margin="0,0,0,-35"/>
             <Grid x:Name="Spotify_Controller" Margin="10,45,410,235">
                 <TextBlock x:Name="Song" Uid="Spotify.Song" HorizontalAlignment="Left" Margin="10,0,0,0" TextWrapping="Wrap" Text="Current Song" VerticalAlignment="Top" FontSize="18" MouseRightButtonDown="setVRCParameterSpotify"/>
-                <Button x:Name="Next" Uid="Spotify.Next" Content="⏭" HorizontalAlignment="Left" Margin="90,30,0,0" VerticalAlignment="Top" Width="25" Height="25" Background="#00000000" Foreground="Lime" Click="PlayNext" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" FontSize="16" MouseRightButtonDown="setVRCParameterSpotify"/>
-                <Button x:Name="PlayPause" Uid="Spotify.PlayPause" Content="⏯" HorizontalAlignment="Left" Margin="50,30,0,0" VerticalAlignment="Top" Width="25" Height="25" Background="#00000000" Foreground="Lime" Click="PlayPauseToggle" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" FontSize="16" MouseRightButtonDown="setVRCParameterSpotify"/>
-                <Button x:Name="Last" Uid="Spotify.Last" Content="⏮" HorizontalAlignment="Left" Margin="10,30,0,0" VerticalAlignment="Top" Width="25" Height="25" Background="#00000000" Foreground="Lime" Click="PlayLast" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" FontSize="16" MouseRightButtonDown="setVRCParameterSpotify"/>
-                <Rectangle x:Name="ProgressBar" Uid="Spotify.ProgressBar" HorizontalAlignment="Left" Height="6" Margin="10,65,0,0" VerticalAlignment="Top" Width="105" Fill="Lime" MouseRightButtonDown="setVRCParameterSpotify"/>
+                <Button x:Name="Last" Uid="Spotify.Last" Content="⏮" AutomationProperties.Name="Previous song" ToolTip="Previous song (right-click: OSC parameter)" HorizontalAlignment="Left" Margin="10,30,0,0" VerticalAlignment="Top" Width="25" Height="25" Background="#00000000" Foreground="Lime" Click="PlayLast" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" FontSize="16" MouseRightButtonDown="setVRCParameterSpotify"/>
+                <Button x:Name="PlayPause" Uid="Spotify.PlayPause" Content="⏯" AutomationProperties.Name="Play or pause" ToolTip="Play / pause (right-click: OSC parameter)" HorizontalAlignment="Left" Margin="50,30,0,0" VerticalAlignment="Top" Width="25" Height="25" Background="#00000000" Foreground="Lime" Click="PlayPauseToggle" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" FontSize="16" MouseRightButtonDown="setVRCParameterSpotify"/>
+                <Button x:Name="Next" Uid="Spotify.Next" Content="⏭" AutomationProperties.Name="Next song" ToolTip="Next song (right-click: OSC parameter)" HorizontalAlignment="Left" Margin="90,30,0,0" VerticalAlignment="Top" Width="25" Height="25" Background="#00000000" Foreground="Lime" Click="PlayNext" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" FontSize="16" MouseRightButtonDown="setVRCParameterSpotify"/>
+                <Rectangle x:Name="ProgressBar" Uid="Spotify.ProgressBar" AutomationProperties.Name="Song progress" HorizontalAlignment="Left" Height="6" Margin="10,65,0,0" VerticalAlignment="Top" Width="105" Fill="Lime" MouseRightButtonDown="setVRCParameterSpotify"/>
                 <TextBlock x:Name="SotifyClientIDText" HorizontalAlignment="Left" Margin="10,85,0,0" TextWrapping="Wrap" Text="ClientID" VerticalAlignment="Top"/>
                 <TextBlock x:Name="SotifyClientSecretText" HorizontalAlignment="Left" Margin="10,110,0,0" TextWrapping="Wrap" Text="ClientSecret" VerticalAlignment="Top"/>
-                <controls:MaskedTextBox x:Name="SotifyClientID" HorizontalAlignment="Left" Margin="150,85,0,0" VerticalAlignment="Top" Width="220" Height="20" Background="{x:Null}" Foreground="Lime" LostFocus="SotifyClientID_LostFocus" Loaded="SotifyClientID_Loaded" IsMasked="True" PlaceholderText="your-client-id"/>
-                <controls:MaskedTextBox x:Name="SotifyClientSecret" HorizontalAlignment="Left" Margin="150,110,0,0" VerticalAlignment="Top" Width="220" Height="20" Background="{x:Null}" Foreground="Lime" LostFocus="SotifyClientSecret_LostFocus" Loaded="SotifyClientSecret_Loaded" IsMasked="True" PlaceholderText="your-client-secret"/>
+                <controls:MaskedTextBox x:Name="SotifyClientID" AutomationProperties.Name="Spotify client ID" HorizontalAlignment="Left" Margin="150,85,0,0" VerticalAlignment="Top" Width="220" Height="20" Background="{x:Null}" Foreground="Lime" LostFocus="SotifyClientID_LostFocus" Loaded="SotifyClientID_Loaded" IsMasked="True" PlaceholderText="your-client-id"/>
+                <controls:MaskedTextBox x:Name="SotifyClientSecret" AutomationProperties.Name="Spotify client secret" HorizontalAlignment="Left" Margin="150,110,0,0" VerticalAlignment="Top" Width="220" Height="20" Background="{x:Null}" Foreground="Lime" LostFocus="SotifyClientSecret_LostFocus" Loaded="SotifyClientSecret_Loaded" IsMasked="True" PlaceholderText="your-client-secret"/>
                 <Button x:Name="runSpotify" Content="Launch Spotify" VerticalAlignment="Top" Margin="150,135,10,0" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Background="#00000000" Foreground="Lime" IsEnabled="True" Click="runSpotify_Click"/>
 
             </Grid>
@@ -333,13 +353,21 @@
                 <Rectangle Height="5" Fill="Lime" Margin="0,40,0,166" Width="360"/>
                 <TextBlock x:Name="STT" Text="STT" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,52,0,0" FontSize="18"/>
 
-                <Button x:Name="STTEnable" Uid="Other.STT" Content="Enable STT" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,53,10,0" Background="#00000000" Foreground="Lime" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Click="STTEnablex_Click" MouseRightButtonDown="setVRCParameterOther" Height="20" Width="60"/>
-                <TextBlock x:Name="STTRunning" Text="STT is not active" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,55,80,0" FontSize="12" Foreground="#FFFF0000" Height="20" Width="85"/>
-                <ComboBox x:Name="STTModels" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="18" Width="254" Margin="115,80,0,0" Loaded="STTModels_Loaded" SelectionChanged="STTModels_SelectionChanged"/>
+                <Button x:Name="STTEnable" Uid="Other.STT" Content="Enable STT" AutomationProperties.Name="Turn speech-to-text on or off" ToolTip="Turn speech-to-text on or off (right-click: OSC parameter)" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,53,10,0" Background="#00000000" Foreground="Lime" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Click="STTEnablex_Click" MouseRightButtonDown="setVRCParameterOther" Height="20" Width="60"/>
+                <TextBlock x:Name="STTRunning" Text="STT is not active" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,55,80,0" FontSize="12" Foreground="#FFFF5555" Height="20"/>
+                <ComboBox x:Name="STTModels" AutomationProperties.Name="Speech-to-text model" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="18" Width="254" Margin="115,80,0,0" Loaded="STTModels_Loaded" SelectionChanged="STTModels_SelectionChanged"/>
                 <TextBlock Text="Model" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,83,0,0" FontSize="18"/>
-                <ComboBox x:Name="STTLanguage" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="18" Width="254" Margin="115,120,0,0" Loaded="STTLanguage_Loaded" SelectionChanged="STTLanguage_SelectionChanged"/>
+                <ComboBox x:Name="STTLanguage" AutomationProperties.Name="Spoken language" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="18" Width="150" Margin="115,120,0,0" Loaded="STTLanguage_Loaded" SelectionChanged="STTLanguage_SelectionChanged"/>
                 <TextBlock Text="Language" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,123,0,0" FontSize="18"/>
-                <CheckBox x:Name="STTTranslate" Content="Translate to english" Margin="10,155,0,0" Background="{x:Null}" Foreground="Lime" IsChecked="False" BorderBrush="Lime" Style="{StaticResource CustomCheckBox}" FontSize="18" HorizontalAlignment="Left" VerticalAlignment="Top" Loaded="STTTranslate_Loaded" Unchecked="STTTranslate_Unchecked" Checked="STTTranslate_Checked"/>
+                <!-- Third row in the Model/Language pattern: label at 10, dropdown at 115.
+                     "Get CUDA" takes space from the dropdown only while it is shown. -->
+                <TextBlock Text="Runs on" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,163,0,0" FontSize="18"/>
+                <DockPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="115,160,0,0" Width="254">
+                    <Button x:Name="STTCudaDownload" DockPanel.Dock="Right" Content="Get CUDA" Margin="6,0,0,0" Height="20" Width="65" Visibility="Collapsed" Background="#00000000" Foreground="Lime" Style="{StaticResource RoundedButton}" BorderBrush="{x:Null}" Click="STTCudaDownload_Click" ToolTip="Your NVIDIA GPU can run speech-to-text faster with the CUDA Toolkit 13. Opens NVIDIA's download page; restart the app after installing."/>
+                    <ComboBox x:Name="STTRuntime" AutomationProperties.Name="Speech-to-text runs on" FontSize="18" Loaded="STTRuntime_Loaded" SelectionChanged="STTRuntime_SelectionChanged" ToolTip="Where speech-to-text runs. GPU is much faster; Vulkan works with AMD, Intel and older NVIDIA cards."/>
+                </DockPanel>
+                <!-- Next to Language (it translates the spoken language) so the Runs on row fits below. -->
+                <CheckBox x:Name="STTTranslate" Content="To English" Margin="271,125,0,0" ToolTip="Translate the speech to English" Background="{x:Null}" Foreground="Lime" IsChecked="False" BorderBrush="Lime" Style="{StaticResource CustomCheckBox}" FontSize="18" HorizontalAlignment="Left" VerticalAlignment="Top" Loaded="STTTranslate_Loaded" Unchecked="STTTranslate_Unchecked" Checked="STTTranslate_Checked"/>
             </Grid>
             <Grid x:Name="VM_Controller" Margin="410,45,10,10" Loaded="VM_Controller_Loaded"/>
         </Grid>

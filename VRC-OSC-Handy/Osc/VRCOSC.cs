@@ -19,6 +19,7 @@ namespace VRC_OSC_Handy.Osc
     internal class VRCOSC
     {
         OscAvatarConfig avatarConfig = null;
+        readonly object attachLock = new object();
 
         CancellationTokenSource ChatToken = new CancellationTokenSource();
         CancellationToken chat_ct;
@@ -67,10 +68,16 @@ namespace VRC_OSC_Handy.Osc
 
             void Attach(OscAvatarConfig config)
             {
-                if (avatarConfig != null)
-                    avatarConfig.Parameters.ParameterChanged -= handler;
-                avatarConfig = config;
-                avatarConfig.Parameters.ParameterChanged += handler;
+                // Startup (UI thread) and AvatarChanged (OSC thread) can attach at once; without the
+                // lock the handler could stay on two configs and run every parameter twice.
+                // Only the swap is locked: the Invoke below must not run under it.
+                lock (attachLock)
+                {
+                    if (avatarConfig != null)
+                        avatarConfig.Parameters.ParameterChanged -= handler;
+                    avatarConfig = config;
+                    avatarConfig.Parameters.ParameterChanged += handler;
+                }
 
                 SyncParameter(remoteControle);
                 DebugLogger.Log($"Avatar: {avatarConfig.Name}");

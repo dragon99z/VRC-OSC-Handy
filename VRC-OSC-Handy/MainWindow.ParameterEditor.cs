@@ -98,6 +98,21 @@ namespace VRC_OSC_Handy
         private void setVRCParameterOther(object sender, MouseButtonEventArgs e) =>
             ShowParameterEditor((UIElement)sender, Other_Controller, HorizontalAlignment.Left, ParameterInputUpdateOther);
 
+        // Keyboard equivalent of the right-click: Menu key or Shift+F10 on a focused control.
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+            bool menuKey = key == Key.Apps || (key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
+            if (!menuKey || Keyboard.FocusedElement is not FrameworkElement element || element is TextBox || string.IsNullOrEmpty(element.Uid))
+                return;
+
+            if (element.Parent == VM_Controller) setVRCParameterMV(element, null);
+            else if (element.Parent == Spotify_Controller) setVRCParameterSpotify(element, null);
+            else if (element.Parent == Other_Controller) setVRCParameterOther(element, null);
+            else return;
+            e.Handled = true;
+        }
+
         // Committing (Enter) or cancelling (Escape) an edit from ShowParameterEditor
         // above writes the value back to vrc_config.json and removes the text box.
         // These three differ only in which panel the box came from.

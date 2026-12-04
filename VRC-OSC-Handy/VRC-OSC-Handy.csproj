@@ -13,7 +13,24 @@
     <Deterministic>true</Deterministic>
     <DebugType>portable</DebugType>
     <Nullable>disable</Nullable>
+    <!-- Only English resources; skips the de/fr/ja/... satellite folders. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- No deps.json: the publish step moves libraries into lib\, which deps.json
+         paths can't express. LibFolder.cs resolves them from there at runtime. -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
+
+  <!-- dotnet publish: keep only the app itself in the main folder, everything else in lib\. -->
+  <Target Name="MoveLibrariesToLibFolder" AfterTargets="Publish">
+    <ItemGroup>
+      <_RootFile Include="$(PublishDir)*.*" Exclude="$(PublishDir)$(AssemblyName).exe;$(PublishDir)$(AssemblyName).dll;$(PublishDir)$(AssemblyName).pdb;$(PublishDir)$(AssemblyName).runtimeconfig.json" />
+      <_RuntimesFile Include="$(PublishDir)runtimes\**\*.*" />
+    </ItemGroup>
+    <Move SourceFiles="@(_RootFile)" DestinationFolder="$(PublishDir)lib\" />
+    <Move SourceFiles="@(_RuntimesFile)" DestinationFiles="@(_RuntimesFile->'$(PublishDir)lib\runtimes\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <!-- The app is Windows x64-only; the arm64/x86/Linux Whisper engines are never loaded. -->
+    <RemoveDir Directories="$(PublishDir)runtimes;$(PublishDir)lib\runtimes\win-arm64;$(PublishDir)lib\runtimes\win-x86;$(PublishDir)lib\runtimes\vulkan\linux-x64" />
+  </Target>
 
   <ItemGroup>
     <!-- These JSON files are loaded directly by MainWindow.genConfig via manifest resources. -->
@@ -23,18 +40,18 @@
 
   <ItemGroup>
     <PackageReference Include="BuildSoft.OscCore" Version="1.2.1.1" />
-    <PackageReference Include="CefSharp.Wpf.NETCore" Version="152.0.60" />
     <PackageReference Include="EmbedIO" Version="3.5.2" />
-    <PackageReference Include="log4net" Version="3.4.0" />
     <PackageReference Include="NAudio" Version="2.4.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="SpotifyAPI.Web" Version="7.4.2" />
     <PackageReference Include="SpotifyAPI.Web.Auth" Version="7.4.2" />
-    <PackageReference Include="Unosquare.Swan.Lite" Version="3.1.0" />
     <PackageReference Include="VRCOscLib" Version="1.6.0" />
     <PackageReference Include="Whisper.net" Version="1.9.1" />
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
+    <!-- Only the runtimes the STT "Runs on" dropdown offers (CUDA 13, Vulkan, CPU).
+         Cuda12.Windows (~540 MB) is left out: the CUDA 13 engine covers NVIDIA,
+         and Vulkan covers AMD/Intel and older NVIDIA cards. -->
     <PackageReference Include="Whisper.net.Runtime.Cuda.Windows" Version="1.9.1" />
-    <PackageReference Include="Whisper.net.Runtime.Cuda12.Windows" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.1" />
   </ItemGroup>
 </Project>

@@ -400,7 +400,7 @@ namespace VRC_OSC_Handy.Controls
             bool isPlaceholder = RealText == PlaceholderText;
 
             Foreground = isPlaceholder
-                ? System.Windows.Media.Brushes.Red
+                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 85, 85))
                 : System.Windows.Media.Brushes.Lime;
 
             IsMasked = !isPlaceholder;

@@ -28,23 +28,28 @@ namespace VRC_OSC_Handy.Update
         {
             while (!ct.IsCancellationRequested)
             {
-                var track = updateSpotify.track;
-                if (track?.Item != null) // Item is null during ads/private sessions
+                try // one bad pass must not end the loop for the rest of the session
                 {
-                    switch (track.Item.Type)
+                    var track = updateSpotify.track;
+                    if (track?.Item != null) // Item is null during ads/private sessions
                     {
-                        case ItemType.Track:
-                            FullTrack fullTrack = (FullTrack)track.Item;
-                            WriteSong(Song, fullTrack.Name);
-                            ChangeIconEasterEgg(fullTrack.Artists, Icon);
-
-
-                            break;
-                        case ItemType.Episode:
-                            FullEpisode fullEpisod = (FullEpisode)track.Item;
-                            WriteSong(Song, fullEpisod.Name);
-                            break;
+                        switch (track.Item.Type)
+                        {
+                            case ItemType.Track:
+                                FullTrack fullTrack = (FullTrack)track.Item;
+                                WriteSong(Song, fullTrack.Name);
+                                ChangeIconEasterEgg(fullTrack.Artists, Icon);
+                                break;
+                            case ItemType.Episode:
+                                FullEpisode fullEpisod = (FullEpisode)track.Item;
+                                WriteSong(Song, fullEpisod.Name);
+                                break;
+                        }
                     }
+                }
+                catch (System.Exception ex)
+                {
+                    Logger.DebugLogger.LogWarning($"Song name update failed: {ex.Message}");
                 }
                 Thread.Sleep(300);
             }
@@ -62,6 +67,7 @@ namespace VRC_OSC_Handy.Update
             {
                 Song.Text = song;
                 Song.FontSize = song.Length > 30 ? 12 : 18;
+                Song.UpdateLayout(); // otherwise ActualWidth is still the previous title's
                 MainWindow.songTextWidth = Song.ActualWidth;
             }
 

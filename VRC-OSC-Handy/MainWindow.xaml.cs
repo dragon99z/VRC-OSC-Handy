@@ -63,6 +63,8 @@ namespace VRC_OSC_Handy
 
         public MainWindow()
         {
+            AddCudaToPath();
+
             if (!Directory.Exists(cfg_path))
             {
                 Directory.CreateDirectory(cfg_path);
@@ -106,7 +108,7 @@ namespace VRC_OSC_Handy
             if (config.SpotifyConfig.Enabled && config.SpotifyConfig.ClientID != SpotifyClientIDPlaceholder && config.SpotifyConfig.ClientSecret != SpotifyClientSecretPlaceholder)
             {
                 SpotifyAuth auth = new SpotifyAuth();
-                auth.runAuth();
+                auth.runAuth(useSavedLogin: true);
                 update();
             }
 
@@ -144,7 +146,8 @@ namespace VRC_OSC_Handy
 
         private void DragWindow(object sender, MouseButtonEventArgs e)
         {
-            this.DragMove();
+            if (e.ChangedButton == MouseButton.Left) // DragMove throws for any other button
+                this.DragMove();
         }
 
         private void WindowClose(object sender, RoutedEventArgs e)

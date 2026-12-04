@@ -8,6 +8,7 @@ using VRC_OSC_Handy.Logger;
 using VRC_OSC_Handy.NAudio;
 using VRC_OSC_Handy.Osc;
 using Whisper.net.Ggml;
+using Whisper.net.LibraryLoader;
 
 namespace VRC_OSC_Handy.Wis
 {
@@ -32,30 +33,38 @@ namespace VRC_OSC_Handy.Wis
 
         public void start(string modelPath, string lang = "auto", bool translate = false)
         {
-            if (isRunning)
-                return;
-            isRunning = true;
-            Enqueue(() => run(modelPath, lang, translate));
+            lock (gate) // the UI click and the avatar parameter can arrive together
+            {
+                if (isRunning)
+                    return;
+                isRunning = true;
+                Enqueue(() => run(modelPath, lang, translate));
+            }
         }
 
         public void stop()
         {
-            if (!isRunning)
-                return;
-            isRunning = false;
-            VRCOSC.msgSst = null;
-            Enqueue(() =>
+            lock (gate)
             {
-                try
+                if (!isRunning)
+                    return;
+                isRunning = false;
+                VRCOSC.msgSst = null;
+                Enqueue(() =>
                 {
-                    whisper.StopRecording();
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogError("Stopping STT failed", ex);
-                }
-            });
-            SetStatus("STT is not active", Color.FromArgb(255, 255, 0, 0));
+                    try
+                    {
+                        whisper.StopRecording();
+                    }
+                    catch (Exception ex)
+                    {
+                        DebugLogger.LogError("Stopping STT failed", ex);
+                    }
+                    VRCOSC.msgSst = null; // a chunk still in flight may have written it after stop()
+                });
+            }
+            // Outside the lock: SetStatus waits for the UI thread, which may be waiting for gate.
+            SetStatus("STT is not active", Color.FromArgb(255, 255, 85, 85));
         }
 
         private void run(string modelPath, string lang, bool translate)
@@ -78,14 +87,19 @@ namespace VRC_OSC_Handy.Wis
 
                 whisper.InitializeWhisper(modelPath, lang, translate);
                 whisper.StartRecording();
-                SetStatus("STT is active", Color.FromArgb(255, 0, 255, 0));
+                // Whisper's real choice: a GPU engine that can't load silently falls back to CPU.
+                var engine = RuntimeOptions.LoadedLibrary;
+                DebugLogger.Log($"Whisper runtime: {engine}");
+                if (isRunning) // not stopped during the model download/load
+                    SetStatus($"STT active ({(engine == RuntimeLibrary.Cuda ? "CUDA" : engine == RuntimeLibrary.Cpu ? "CPU" : engine.ToString())})",
+                    Color.FromArgb(255, 0, 255, 0));
             }
             catch (Exception ex)
             {
                 DebugLogger.LogError("Starting STT failed", ex);
                 isRunning = false;
                 try { whisper.StopRecording(); } catch { /* best-effort cleanup of a half-started engine */ }
-                SetStatus("STT failed (see log)", Color.FromArgb(255, 255, 0, 0));
+                SetStatus("STT failed (see log)", Color.FromArgb(255, 255, 85, 85));
             }
         }
 

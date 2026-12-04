@@ -46,25 +46,18 @@ namespace VRC_OSC_Handy
 
         private void runSpotify_Click(object sender, RoutedEventArgs e)
         {
-            Button button = sender as Button;
+            // Not disabled while waiting: the login runs in the browser, and clicking
+            // again simply restarts it (SpotifyAuth stops the previous attempt first).
             if (SotifyClientID.RealText != SpotifyClientIDPlaceholder && SotifyClientSecret.RealText != SpotifyClientSecretPlaceholder)
             {
-                button.IsEnabled = false;
-                button.Foreground = new SolidColorBrush(Colors.Red);
                 config.SpotifyConfig.ClientID = SotifyClientID.RealText;
                 config.SpotifyConfig.ClientSecret = SotifyClientSecret.RealText;
 
                 SpotifyAuth auth = new SpotifyAuth();
-                auth.runAuth();
+                auth.runAuth(useSavedLogin: false);
                 update();
 
             }
-        }
-
-        public void resetSpotifyConnect()
-        {
-            runSpotify.IsEnabled = true;
-            runSpotify.Foreground = Brushes.Lime;
         }
 
         public void hideSpotifyInput()

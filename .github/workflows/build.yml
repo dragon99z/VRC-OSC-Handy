@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    # WPF, CefSharp, VoiceMeeter and Whisper runtimes are Windows x64 only.
+    # WPF, VoiceMeeter and Whisper runtimes are Windows x64 only.
     runs-on: windows-latest
 
     steps:
@@ -31,11 +31,15 @@ jobs:
       - name: Test
         run: dotnet test VRC-OSC-Handy.sln -c Release -p:Platform=x64 --no-build
 
+      # Publish moves every library into lib\ (MoveLibrariesToLibFolder in the .csproj).
+      - name: Publish
+        run: dotnet publish VRC-OSC-Handy/VRC-OSC-Handy.csproj -c Release -p:Platform=x64 --no-restore -o publish
+
       - name: Upload app
         uses: actions/upload-artifact@v4
         with:
           name: VRC-OSC-Handy-win-x64
-          path: VRC-OSC-Handy/bin/x64/Release/net10.0-windows/win-x64/
+          path: publish/
           if-no-files-found: error
 
   # Every successful push to master becomes a release: the patch number of the

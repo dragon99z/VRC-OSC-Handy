@@ -26,20 +26,13 @@ namespace VRC_OSC_Handy.VoiceMeeter
         CancellationTokenSource updateToken = new CancellationTokenSource();
         CancellationToken ct;
 
-        // Cached instead of allocating a new SolidColorBrush per button on every 50ms tick.
-        static readonly SolidColorBrush activeBrush = FrozenBrush(0, 255, 0);
-        static readonly SolidColorBrush inactiveBrush = FrozenBrush(255, 0, 0);
-
-        static SolidColorBrush FrozenBrush(byte r, byte g, byte b)
-        {
-            var brush = new SolidColorBrush(Color.FromArgb(255, r, g, b));
-            brush.Freeze();
-            return brush;
-        }
-
         // Guards against double-Logout (harmless but avoids a second native call)
         // and lets multiple exit paths race to clean up safely.
         private int _loggedOut = 0;
+
+        // The Remote API is called from the UI, polling and OSC threads; one call at a time,
+        // and none after Logout. Never hold it across Dispatcher.Invoke (the UI thread takes it too).
+        private readonly object apiLock = new object();
 
         public RemoteControle()
         {
@@ -68,13 +61,21 @@ namespace VRC_OSC_Handy.VoiceMeeter
             bool firstPass = true;
             while (!ct.IsCancellationRequested)
             {
-                // 1 = something changed since the last call; skip the UI pass otherwise.
-                bool dirty = remoteApi.IsParametersDirty() == 1;
-                vmrApi.GetVoicemeeterType(out type);
+                bool dirty;
+                lock (apiLock)
+                {
+                    if (_loggedOut != 0)
+                        break;
+                    // 1 = something changed since the last call; skip the UI pass otherwise.
+                    dirty = remoteApi.IsParametersDirty() == 1;
+                    vmrApi.GetVoicemeeterType(out type);
+                }
+                try
+                {
                 if ((dirty || firstPass) && Application.Current != null)
                     Application.Current.Dispatcher.Invoke((Action)delegate
                     {
-                        if (Application.Current.MainWindow != null)
+                        if (!ct.IsCancellationRequested && Application.Current.MainWindow != null)
                         {
                             MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
 
@@ -86,7 +87,7 @@ namespace VRC_OSC_Handy.VoiceMeeter
                                 switch (child)
                                 {
                                     case Button button:
-                                        button.Foreground = getBoolParameter(button.Uid) ? activeBrush : inactiveBrush;
+                                        MainWindow.SetVmButtonState(button, getBoolParameter(button.Uid));
                                         break;
 
                                     case Slider slider:
@@ -105,6 +106,11 @@ namespace VRC_OSC_Handy.VoiceMeeter
 
 
                     });
+                }
+                catch (Exception ex) // one bad pass must not end the loop for the rest of the session
+                {
+                    DebugLogger.LogWarning($"VoiceMeeter UI refresh failed: {ex.Message}");
+                }
                 firstPass = false;
                 Thread.Sleep(50);
             }
@@ -113,45 +119,45 @@ namespace VRC_OSC_Handy.VoiceMeeter
 
         public void toggleParameter(string parameter)
         {
-            vmrApi.GetParameter(parameter, out float val);
-            if (val == 0)
+            lock (apiLock) // get + set as one step, so a UI toggle and an OSC set can't interleave
             {
-                vmrApi.SetParameter(parameter, 1);
-            }
-            else if (val == 1)
-            {
-                vmrApi.SetParameter(parameter, 0);
+                if (_loggedOut != 0)
+                    return;
+                vmrApi.GetParameter(parameter, out float val);
+                if (val == 0)
+                {
+                    vmrApi.SetParameter(parameter, 1);
+                }
+                else if (val == 1)
+                {
+                    vmrApi.SetParameter(parameter, 0);
+                }
             }
         }
 
-        public void toggleBoolParameter(string parameter, bool val)
-        {
-            if (val)
-            {
-                vmrApi.SetParameter(parameter, 1);
-            }
-            else
-            {
-                vmrApi.SetParameter(parameter, 0);
-            }
-        }
+        public void toggleBoolParameter(string parameter, bool val) => changeParameter(parameter, val ? 1 : 0);
 
         public void changeParameter(string parameter, float val)
         {
-            vmrApi.SetParameter(parameter, val);
+            lock (apiLock)
+            {
+                if (_loggedOut == 0)
+                    vmrApi.SetParameter(parameter, val);
+            }
         }
 
         public float getParameter(string parameter)
         {
-            vmrApi.GetParameter(parameter, out float val);
-            return val;
+            lock (apiLock)
+            {
+                if (_loggedOut != 0)
+                    return 0;
+                vmrApi.GetParameter(parameter, out float val);
+                return val;
+            }
         }
 
-        public bool getBoolParameter(string parameter)
-        {
-            vmrApi.GetParameter(parameter, out float val);
-            return val >= 0.5;
-        }
+        public bool getBoolParameter(string parameter) => getParameter(parameter) >= 0.5;
 
         public void LogOut()
         {
@@ -163,7 +169,8 @@ namespace VRC_OSC_Handy.VoiceMeeter
             updateToken.Cancel();
             try
             {
-                vmrApi.Logout();
+                lock (apiLock) // waits for a native call still in progress on another thread
+                    vmrApi.Logout();
             }
             catch (Exception ex)
             {

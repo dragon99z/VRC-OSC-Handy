@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using VRC_OSC_Handy.Logger;
@@ -25,12 +26,10 @@ namespace VRC_OSC_Handy.NAudio
         {
             DebugLogger.Log("Initializing whisper with " + modelPath);
 
-            // Set CUDA backend preference
-            RuntimeOptions.RuntimeLibraryOrder = new System.Collections.Generic.List<RuntimeLibrary>
-            {
-                RuntimeLibrary.Cuda,
-                RuntimeLibrary.Cpu
-            };
+            // Engine from the "Runs on" dropdown, with CPU as fallback if it can't load.
+            RuntimeOptions.RuntimeLibraryOrder = Enum.TryParse(MainWindow.config.STT.Runtime, out RuntimeLibrary chosen)
+                ? new List<RuntimeLibrary> { chosen, RuntimeLibrary.Cpu }.Distinct().ToList()
+                : new List<RuntimeLibrary> { RuntimeLibrary.Cuda, RuntimeLibrary.Vulkan, RuntimeLibrary.Cpu };
 
             factory = WhisperFactory.FromPath(modelPath);
             if (translate)
@@ -115,11 +114,11 @@ namespace VRC_OSC_Handy.NAudio
 
         private void WaveIn_RecordingStopped(object sender, StoppedEventArgs e)
         {
-            if (waveIn != null)
-            {
-                waveIn.Dispose();
+            // The sender, not the field: a restart after a timed-out stop has already replaced it.
+            var stopped = (WaveInEvent)sender;
+            stopped.Dispose();
+            if (waveIn == stopped)
                 waveIn = null;
-            }
         }
 
         // Blocking; Wisper calls it on its own start/stop queue, never the UI thread.

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -116,7 +117,7 @@ namespace VRC_OSC_Handy
                 Text = "Voicemeeter not found!",
                 Margin = new Thickness(30, 10, 0, 0),
                 Background = Brushes.Transparent,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 0, 0)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 85, 85)),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
             });
@@ -168,11 +169,12 @@ namespace VRC_OSC_Handy
                 Minimum = -60,
                 Value = remoteControle.getParameter(gainUid),
                 LargeChange = 0.5,
-                SmallChange = 0.01,
+                SmallChange = 0.5, // arrow-key step now that the slider takes keyboard focus
                 Style = Resources["Horizontal_Slider"] as Style,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
             };
+            AutomationProperties.SetName(gainSlider, $"Strip {stripIndex} gain");
             gainSlider.ValueChanged += vmValueChange;
             gainSlider.MouseRightButtonDown += setVRCParameterMV;
             VM_Controller.Children.Add(gainSlider);
@@ -210,13 +212,12 @@ namespace VRC_OSC_Handy
                 Uid = uid,
                 Style = Resources["RoundedButton"] as Style,
                 Background = Brushes.Transparent,
-                Foreground = new SolidColorBrush(isOn
-                    ? Color.FromArgb(255, 0, 255, 0)
-                    : Color.FromArgb(255, 255, 0, 0)),
                 BorderBrush = null,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
             };
+            AutomationProperties.SetName(button, $"Strip {stripIndex} {label}");
+            SetVmButtonState(button, isOn);
             button.Click += vmToggle;
             button.MouseRightButtonDown += setVRCParameterMV;
             VM_Controller.Children.Add(button);
@@ -240,25 +241,19 @@ namespace VRC_OSC_Handy
             {
                 while (!vmt.IsCancellationRequested)
                 {
-                    if (type != remoteControle.type)
+                    try // one bad pass must not end the loop for the rest of the session
                     {
-                        type = remoteControle.type;
-
-                        var uiAccess = VM_Controller.Dispatcher.CheckAccess();
-
-                        if (uiAccess)
+                        if (type != remoteControle.type)
                         {
-                            if (ct.IsCancellationRequested)
-                                break;
-                            VM_Controller.Children.Clear();
-                            LoadVMSettings(type);
-                        }
-                        else
-                        {
-                            if (ct.IsCancellationRequested)
+                            type = remoteControle.type;
+                            if (vmt.IsCancellationRequested)
                                 break;
                             VM_Controller.Dispatcher.Invoke(() => { VM_Controller.Children.Clear(); LoadVMSettings(type); });
                         }
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.DebugLogger.LogWarning($"VoiceMeeter panel rebuild failed: {ex.Message}");
                     }
                     Thread.Sleep(1000);
                 }
@@ -291,10 +286,25 @@ namespace VRC_OSC_Handy
             Button toggle = sender as Button;
             remoteControle.toggleParameter(toggle.Uid as string);
 
-            if (remoteControle.getBoolParameter(toggle.Uid))
-                toggle.Foreground = new SolidColorBrush(Color.FromArgb(255, 0, 255, 0));
-            else
-                toggle.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 0, 0));
+            SetVmButtonState(toggle, remoteControle.getBoolParameter(toggle.Uid));
+        }
+
+        // Frozen and cached: RemoteControle refreshes every button every 50ms.
+        private static readonly SolidColorBrush vmOnBrush = FrozenBrush(0, 255, 0);
+        private static readonly SolidColorBrush vmOffBrush = FrozenBrush(255, 85, 85);
+
+        private static SolidColorBrush FrozenBrush(byte r, byte g, byte b)
+        {
+            var brush = new SolidColorBrush(Color.FromArgb(255, r, g, b));
+            brush.Freeze();
+            return brush;
+        }
+
+        // Green/red plus an "On"/"Off" status for screen readers, so the state isn't color-only.
+        internal static void SetVmButtonState(Button button, bool isOn)
+        {
+            button.Foreground = isOn ? vmOnBrush : vmOffBrush;
+            AutomationProperties.SetItemStatus(button, isOn ? "On" : "Off");
         }
     }
 }

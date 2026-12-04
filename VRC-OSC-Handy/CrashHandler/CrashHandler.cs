@@ -24,8 +24,11 @@ namespace VRC_OSC_Handy.CrashHandler
 
         private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
-            HandleFatalException("UI Thread Exception", e.Exception, "Application Error",
-                $"An unexpected error occurred:\n\n{e.Exception.Message}", MessageBoxImage.Error);
+            // Handled = true keeps the app running, so don't stop the loops under it
+            // (that left an open window with nothing running).
+            LogException("UI Thread Exception", e.Exception);
+            Logger.DebugLogger.LogError("UI thread exception", e.Exception);
+            MessageBox.Show($"An unexpected error occurred:\n\n{e.Exception.Message}", "Application Error", MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
         }
 

@@ -21,16 +21,23 @@ namespace VRC_OSC_Handy.Update
         {
             while (!ct.IsCancellationRequested)
             {
-                var track = updateSpotify.track;
-
-                if (track?.Item != null) // Item is null during ads/private sessions
+                try // one bad pass must not end the loop for the rest of the session
                 {
-                    int? durationMs = GetDurationMs(track);
-                    if (durationMs.HasValue)
+                    var track = updateSpotify.track;
+
+                    if (track?.Item != null) // Item is null during ads/private sessions
                     {
-                        double percent = track.ProgressMs / (double)durationMs.Value * 100;
-                        setProgess(bar, (percent / 100) * MainWindow.songTextWidth);
+                        int? durationMs = GetDurationMs(track);
+                        if (durationMs > 0) // 0 would give an infinite width
+                        {
+                            double percent = track.ProgressMs / (double)durationMs.Value * 100;
+                            setProgess(bar, (percent / 100) * MainWindow.songTextWidth);
+                        }
                     }
+                }
+                catch (System.Exception ex)
+                {
+                    Logger.DebugLogger.LogWarning($"Song progress update failed: {ex.Message}");
                 }
 
                 Thread.Sleep(100);
