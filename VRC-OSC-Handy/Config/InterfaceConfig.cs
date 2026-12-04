@@ -4,7 +4,14 @@
     {
         public SpotifyConfig SpotifyConfig { get; set; }
         public STT STT { get; set; }
+        public General General { get; set; } = new General();
+    }
 
+    // Settings window (gear button next to minimize).
+    public class General
+    {
+        public bool AutoUpdate { get; set; } = true;
+        public bool Particles { get; set; } = true;
     }
 
     public class SpotifyConfig

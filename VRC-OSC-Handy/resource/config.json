@@ -9,5 +9,9 @@
     "Language": 0,
     "Translate": false,
     "Runtime": ""
+  },
+  "General": {
+    "AutoUpdate": true,
+    "Particles": true
   }
 }

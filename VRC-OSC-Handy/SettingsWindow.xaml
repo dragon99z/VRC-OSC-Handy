@@ -1,0 +1,23 @@
+<Window x:Class="VRC_OSC_Handy.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VRC OSC Handy Settings" Width="360" Height="155" WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize" AllowsTransparency="True" WindowStyle="None" Background="{x:Null}" Foreground="Lime"
+        Loaded="Window_Loaded" PreviewKeyDown="Window_PreviewKeyDown">
+    <!-- Same chrome as MainWindow: rounded dark border, drag strip, minimize/close, lime rule. -->
+    <Border CornerRadius="10" Background="#FF282828">
+        <Grid>
+            <Button Content="🗙" AutomationProperties.Name="Close" ToolTip="Close" HorizontalAlignment="Right" VerticalAlignment="Top" Width="30" Height="30" Background="#00000000" Foreground="Lime" BorderBrush="{x:Null}" Click="WindowClose" Style="{StaticResource RoundedButton}"/>
+            <Button Content="🗕" AutomationProperties.Name="Minimize" ToolTip="Minimize" HorizontalAlignment="Right" VerticalAlignment="Top" Width="30" Height="30" Margin="0,0,30,0" Background="#00000000" Foreground="Lime" BorderBrush="{x:Null}" Click="Minimize" Style="{StaticResource RoundedButton}"/>
+            <Rectangle Height="30" Width="300" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="#00000000" MouseDown="DragWindow"/>
+            <TextBlock Text="Settings" IsHitTestVisible="False" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10,7.5,0,0" Foreground="Lime"/>
+            <Rectangle Height="5" VerticalAlignment="Top" Margin="0,30,0,0" Fill="Lime"/>
+
+            <StackPanel Margin="15,50,15,15">
+                <CheckBox x:Name="AutoUpdate" Content="Check for _updates at startup" ToolTip="Looks for a new release on GitHub when the app starts and asks before installing it" Foreground="Lime" BorderBrush="Lime" Background="{x:Null}" Style="{StaticResource CustomCheckBox}" FontSize="16" Margin="0,0,0,10" Click="AutoUpdate_Click"/>
+                <CheckBox x:Name="Particles" Content="Background _particles" ToolTip="The moving dots and lines behind the panels" Foreground="Lime" BorderBrush="Lime" Background="{x:Null}" Style="{StaticResource CustomCheckBox}" FontSize="16" Margin="0,0,0,15" Click="Particles_Click"/>
+                <TextBlock x:Name="VersionText" Foreground="Lime" Opacity="0.7" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

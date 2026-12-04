@@ -102,8 +102,10 @@ namespace VRC_OSC_Handy
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
             ps = new ParticleSystem(5, 25, 5, 100, 75, this.cvs_particleContainer, this.grid_lineContainer);
-            //Register frame animation
-            CompositionTarget.Rendering += CompositionTarget_Rendering;
+            SetParticles(config.General.Particles); // frame animation, see MainWindow.Settings.cs
+
+            if (config.General.AutoUpdate)
+                _ = AppUpdater.CheckAsync(); // catches and logs its own errors
 
 
             if (config.SpotifyConfig.Enabled && config.SpotifyConfig.ClientID != SpotifyClientIDPlaceholder && config.SpotifyConfig.ClientSecret != SpotifyClientSecretPlaceholder)

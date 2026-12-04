@@ -5,11 +5,22 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>VRC_OSC_Handy</RootNamespace>
     <AssemblyName>VRC-OSC-Handy</AssemblyName>
+    <!-- Same icon as the window; gives the exe, shortcuts and uninstall entry the app icon. -->
+    <ApplicationIcon>resource\image.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Prefer32Bit>false</Prefer32Bit>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- The SDK generates only the version attributes; the rest stay in
+         Properties/AssemblyInfo.cs. CI overrides this with -p:Version=<tag>. -->
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
     <Deterministic>true</Deterministic>
     <DebugType>portable</DebugType>
     <Nullable>disable</Nullable>

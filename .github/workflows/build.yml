@@ -10,13 +10,52 @@ on:
 permissions:
   contents: read
 
+# Runs on the same branch go one at a time, so two quick pushes to master can't
+# compute the same next version tag in the build job.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     # WPF, VoiceMeeter and Whisper runtimes are Windows x64 only.
     runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      prev: ${{ steps.version.outputs.prev }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags for the version
+
+      # Every successful push to master becomes a release: the patch number of the
+      # latest vX.Y.Z tag goes up by one (first one is v1.0.0). To bump major/minor,
+      # tag the commit itself (git tag v1.1.0) and push both together
+      # (git push --atomic origin master v1.1.0): that tag is used as-is.
+      # PR builds get the same number but aren't released.
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          match='v[0-9]*.[0-9]*.[0-9]*'
+          if own=$(git describe --tags --exact-match --match "$match" HEAD 2>/dev/null); then
+            next=$own
+            prev=$(git describe --tags --abbrev=0 --match "$match" HEAD^ 2>/dev/null || true)
+          else
+            prev=$(git describe --tags --abbrev=0 --match "$match" 2>/dev/null || true)
+          fi
+          if [ -n "$own" ]; then
+            : # hand-made tag on this commit
+          elif [ -z "$prev" ]; then
+            next=v1.0.0
+          else
+            IFS=. read -r major minor patch <<< "${prev#v}"
+            next="v$major.$minor.$((patch + 1))"
+          fi
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+          echo "tag=$next" >> "$GITHUB_OUTPUT"
+          echo "Version: $next"
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -32,8 +71,11 @@ jobs:
         run: dotnet test VRC-OSC-Handy.sln -c Release -p:Platform=x64 --no-build
 
       # Publish moves every library into lib\ (MoveLibrariesToLibFolder in the .csproj).
+      # -p:Version stamps the exe; the installer reads its version from there.
       - name: Publish
-        run: dotnet publish VRC-OSC-Handy/VRC-OSC-Handy.csproj -c Release -p:Platform=x64 --no-restore -o publish
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: dotnet publish VRC-OSC-Handy/VRC-OSC-Handy.csproj -c Release -p:Platform=x64 --no-restore -o publish "-p:Version=$($env:TAG.TrimStart('v'))"
 
       - name: Upload app
         uses: actions/upload-artifact@v4
@@ -42,56 +84,78 @@ jobs:
           path: publish/
           if-no-files-found: error
 
-  # Every successful push to master becomes a release: the patch number of the
-  # latest vX.Y.Z tag goes up by one (first one is v1.0.0), and the notes are the
-  # commit messages since that tag. Bump major/minor by pushing a tag by hand.
+      # Full setup (app included) and web setup (downloads the latest release's zip
+      # while installing; needs Inno Setup 6.5+).
+      - name: Build installers
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc installer\VRC-OSC-Handy.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $iscc /DWeb installer\VRC-OSC-Handy.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: VRC-OSC-Handy-Setup
+          path: |
+            installer/Output/VRC-OSC-Handy-Setup.exe
+            installer/Output/VRC-OSC-Handy-WebSetup.exe
+          if-no-files-found: error
+
+  # Release notes are the commit messages since the previous tag.
   release:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # Two quick pushes must not compute the same next tag.
-    concurrency:
-      group: release
-      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # tags and history for the version and notes
+          fetch-depth: 0 # history for the notes
 
       - uses: actions/download-artifact@v4
         with:
           name: VRC-OSC-Handy-win-x64
           path: app
 
-      - name: Version and release notes
-        id: version
+      - uses: actions/download-artifact@v4
+        with:
+          name: VRC-OSC-Handy-Setup
+          path: setup
+
+      - name: Release notes
+        env:
+          PREV: ${{ needs.build.outputs.prev }}
+          NEXT: ${{ needs.build.outputs.tag }}
         run: |
-          prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
-          if [ -z "$prev" ]; then
-            next=v1.0.0
+          if [ -z "$PREV" ]; then
             # No earlier tag to diff against: list recent history instead of all of it.
             { echo '## Recent changes'; echo; git log -n 10 --no-merges --format='- %s'; } > notes.md
           else
-            IFS=. read -r major minor patch <<< "${prev#v}"
-            next="v$major.$minor.$((patch + 1))"
-            git log "$prev..HEAD" --no-merges --format='### %s%n%n%b' > notes.md
+            git log "$PREV..HEAD" --no-merges --format='### %s%n%n%b' > notes.md
             printf '\n**Full changelog:** %s/%s/compare/%s...%s\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$prev" "$next" >> notes.md
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREV" "$NEXT" >> notes.md
           fi
-          echo "tag=$next" >> "$GITHUB_OUTPUT"
           cat notes.md
 
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
-          zip_name="VRC-OSC-Handy-$TAG-win-x64.zip"
+          # No tag in the zip's name: the web setup downloads it from the fixed
+          # URL releases/latest/download/VRC-OSC-Handy-win-x64.zip.
+          zip_name="VRC-OSC-Handy-win-x64.zip"
           (cd app && zip -qr "../$zip_name" .)
-          gh release create "$TAG" "$zip_name" \
+          setup_name="VRC-OSC-Handy-$TAG-Setup.exe"
+          web_name="VRC-OSC-Handy-$TAG-WebSetup.exe"
+          mv setup/VRC-OSC-Handy-Setup.exe "$setup_name"
+          mv setup/VRC-OSC-Handy-WebSetup.exe "$web_name"
+          gh release create "$TAG" "$zip_name" "$setup_name" "$web_name" \
             --title "VRC-OSC-Handy $TAG" \
             --notes-file notes.md \
             --target "$GITHUB_SHA"

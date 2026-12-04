@@ -210,7 +210,7 @@ namespace VRC_OSC_Handy
                 Height = VmControlHeight,
                 Content = label,
                 Uid = uid,
-                Style = Resources["RoundedButton"] as Style,
+                Style = (Style)FindResource("RoundedButton"), // app-level resource (App.xaml)
                 Background = Brushes.Transparent,
                 BorderBrush = null,
                 HorizontalAlignment = HorizontalAlignment.Right,

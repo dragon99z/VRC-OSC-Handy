@@ -33,6 +33,35 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
   resolves managed and native libraries from `lib\` at runtime; in a plain
   `dotnet build` the libraries stay next to the exe and it does nothing.
   `GenerateDependencyFile` is off because deps.json can't express `lib\`.
+- Installer: `installer/VRC-OSC-Handy.iss` (Inno Setup 6) packs `publish\`
+  into `installer\Output\VRC-OSC-Handy-Setup.exe`. Per-user install to
+  `%LOCALAPPDATA%\Programs` by default, or all users (admin) to Program Files;
+  the folder and the Start menu/desktop shortcuts are optional. It gives users write access to
+  `models\`/`Logs\` because the app writes them next to its exe. Keep `AppId`
+  unchanged. Its version is read from the exe. `/DWeb` (`-DWeb` from Git Bash,
+  which mangles `/D`) builds `VRC-OSC-Handy-WebSetup.exe` (~3 MB) from the same
+  script: it downloads `releases/latest/download/VRC-OSC-Handy-win-x64.zip` while
+  installing (Inno 6.5+ `download extractarchive`, `ArchiveExtraction=full` for
+  .zip) and writes the installed exe's version to Add/Remove Programs. That URL is
+  why the release zip has no tag in its name; don't add one back.
+- Settings: the ⚙ button next to minimize opens `SettingsWindow` (one instance,
+  owned by MainWindow, same chrome: drag strip, minimize, close; Escape closes).
+  Values are `config.General` (`AutoUpdate`, `Particles`). Particles off
+  unsubscribes the per-frame `CompositionTarget.Rendering` work, not just hides it.
+  `LimeFocusVisual`, `RoundedButton` and `CustomCheckBox` live in `App.xaml` so both
+  windows share them; look them up with `FindResource`, not `Resources[...]`.
+  `CustomCheckBox`'s panel needs `Background="Transparent"`: with the checkboxes'
+  null background, only the text was clickable.
+- Auto update (`Func/AppUpdater.cs`): at startup, only for setup installs
+  (`unins000.exe` next to the exe), it reads GitHub's latest release, asks, then
+  downloads its `*-Setup.exe`, runs it `/SILENT /UPDATE=1` and closes the app.
+  Setup keeps the previous folder and install mode and, because of `/UPDATE=1`,
+  starts the app again (`IsAppUpdate` in the .iss). Releases without a setup
+  asset are skipped.
+- Version: `<Version>` in the `.csproj` (1.0.0 locally); `AssemblyInfo.cs` no
+  longer sets one. CI's build job computes the next `vX.Y.Z` tag (runs are
+  serialized per branch so two pushes can't get the same one), publishes with
+  `-p:Version`, builds the setup, and the release job attaches zip + setup.
 - Command-line build is supported by the modern SDK project; on Windows use:
   `dotnet restore VRC-OSC-Handy.sln` and
   `dotnet build VRC-OSC-Handy.sln -c Release -p:Platform=x64`.
@@ -59,7 +88,9 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
   the built app as an artifact. Each successful push to `master` then
   creates the next `vX.Y.Z` tag (patch + 1, first is `v1.0.0`) and a GitHub
   release with the zipped app and the commit messages since the last tag as
-  notes. To bump major/minor, push a tag like `v1.1.0` by hand first.
+  notes. To bump major/minor, tag the commit itself and push both
+  together (`git tag v1.1.0` then `git push --atomic origin master v1.1.0`):
+  a version tag on the pushed commit is used as-is.
 
 ## Architecture (read before changing behavior)
 
