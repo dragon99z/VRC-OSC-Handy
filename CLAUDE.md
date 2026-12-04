@@ -240,7 +240,15 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
   report "On"/"Off" (`SetVmButtonState`), not only green/red. Tab shows the
   `LimeFocusVisual` outline, and Menu key / Shift+F10 opens the same
   parameter editor as right-click. Give new controls a name and keep red at
-  `#FF5555` (readable on the dark background).
+  `#FF5555` (readable on the dark background). Alt shortcuts use "_" in
+  Content (both custom templates set `RecognizesAccessKey`); the STT labels
+  are `Label`s with `Target`. `MainWindow.Accessibility.cs` raises
+  `LiveRegionChanged` for the STT status and avatar name (WPF's
+  `LiveSetting` alone announces nothing). In the parameter editor Enter
+  saves, Escape cancels, and focus returns to the control.
+- Not adopted from "modern WPF" guidance on purpose: the Fluent theme would
+  replace the custom look, and Host builder/MVVM Toolkit conflict with the
+  static-state design above.
 - The OSC parameter handler runs on the OSC receive thread and catches
   everything (an escaping exception ended the process). It is attached to
   the avatar loaded at startup, not only on avatar change.
