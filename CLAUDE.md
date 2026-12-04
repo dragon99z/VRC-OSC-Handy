@@ -11,7 +11,7 @@ project (`VRC-OSC-Handy.Tests/`) sits alongside it, covering only the pure
 helper methods (`VRCOSC.TranslateValue`/`ReverseTranslateValue`/
 `GenerateProgressBar`, `MicrophoneCapture.LANGUAGES`/`TO_LANGUAGE_CODE`) — see
 "Tests" below. CI is `.github/workflows/build.yml` (see "Tests"). The build/runtime target is Windows x64
-because of WPF, CefSharp, VoiceMeeter native API access, and Whisper CUDA
+because of WPF, VoiceMeeter native API access, and Whisper CUDA
 runtimes.
 
 `MainWindow` used to be one ~2800-line `MainWindow.xaml.cs` file; it's now
@@ -24,8 +24,15 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
 
 - Open `VRC-OSC-Handy.sln` in Visual Studio 2026 with the .NET desktop
   workload, restore NuGet packages, and build the SDK-style project.
-- Build config: Release, platform x64 (required for the native CefSharp and
+- Build config: Release, platform x64 (required for the native
   Whisper/VoiceMeeter components).
+- Distributable layout: `dotnet publish VRC-OSC-Handy/VRC-OSC-Handy.csproj
+  -c Release -p:Platform=x64 -o publish` leaves only the app's own files in
+  the main folder and moves every library into `lib\`
+  (`MoveLibrariesToLibFolder` target). `LibFolder.cs` (a module initializer)
+  resolves managed and native libraries from `lib\` at runtime; in a plain
+  `dotnet build` the libraries stay next to the exe and it does nothing.
+  `GenerateDependencyFile` is off because deps.json can't express `lib\`.
 - Command-line build is supported by the modern SDK project; on Windows use:
   `dotnet restore VRC-OSC-Handy.sln` and
   `dotnet build VRC-OSC-Handy.sln -c Release -p:Platform=x64`.
@@ -218,10 +225,22 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
 - Spotify: the redirect URI is `http://127.0.0.1:5656/callback` (Spotify
   rejects `localhost` as insecure). The client uses
   `AuthorizationCodeAuthenticator` so the 1-hour token refreshes itself.
-  `Cef.Initialize` is guarded (once per process), a failed/closed login
-  re-enables the Connect button, and the polling loops start only once.
-- Unobserved task exceptions are only logged now; they used to run
-  `stopAll()` and leave a window with nothing running.
+  The login opens in the default browser (no CefSharp); the token is saved
+  to `%AppData%/VRC Handy/spotify_token.json` and reused at startup (the
+  Connect button always logs in fresh). The polling loops start only once.
+- Unobserved task exceptions and handled UI-thread exceptions are only logged
+  (plus a message box for the UI ones); they used to run `stopAll()` and leave
+  a window with nothing running. A right-click on the title bar did that
+  (`DragMove` throws for non-left buttons).
+- `RemoteControle` serializes every native VoiceMeeter call (UI, polling and
+  OSC threads, and `Logout`) on `apiLock` and skips calls after logout. Never
+  hold `apiLock` across `Dispatcher.Invoke`: the UI thread takes it too.
+- Polling loops catch per pass, so one bad value can't end a loop silently.
+- Accessibility: controls carry `AutomationProperties.Name`; VM buttons also
+  report "On"/"Off" (`SetVmButtonState`), not only green/red. Tab shows the
+  `LimeFocusVisual` outline, and Menu key / Shift+F10 opens the same
+  parameter editor as right-click. Give new controls a name and keep red at
+  `#FF5555` (readable on the dark background).
 - The OSC parameter handler runs on the OSC receive thread and catches
   everything (an escaping exception ended the process). It is attached to
   the avatar loaded at startup, not only on avatar change.
@@ -230,6 +249,24 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
 - `Wisper` runs start/stop in order on one task chain, so a restart can't
   free the engine the new start created; start failures reset the label.
 - Config writes go through `ConfigFile.WriteAtomic` (temp file + move).
+- The STT panel's "Runs on" dropdown (`MainWindow.SttSettings.cs`,
+  `STTRuntime_Loaded`) lists only engines this PC can load, best first:
+  "GPU (CUDA x.y)" (version from `cudaRuntimeGetVersion` of the loaded
+  `cudart64_13.dll`), "GPU (Vulkan)" (when the driver provides
+  `vulkan-1.dll`; covers AMD, Intel and NVIDIA cards too old for CUDA 13),
+  and "CPU". The choice is `config.STT.Runtime` (`RuntimeLibrary` name; empty
+  = best available) and `MicrophoneCapture` uses `[choice, Cpu]`. A "Get
+  CUDA" button shows when the NVIDIA driver (`nvcuda.dll`) loads but the
+  CUDA runtime doesn't. After start, the status reads "STT active (CUDA /
+  Vulkan / CPU)" from Whisper's actual `RuntimeOptions.LoadedLibrary`. Update
+  `CudaRuntimeDll` when upgrading Whisper.net to a build for another CUDA
+  version. "Translate" sits next to Language as "→ English" to make room.
+- CUDA 13 installs its DLLs to `%CUDA_PATH%\bin\x64` and does NOT add that to
+  PATH, so nothing found `cudart64_13.dll` even with the toolkit installed.
+  `MainWindow.AddCudaToPath()` (first line of the constructor) prepends it
+  to the process PATH, using the machine-level `CUDA_PATH`.
+- Whisper loads its native engine only once per process, so changing "Runs
+  on" after STT has run shows "Restart app to switch".
 - Models live in `<exe dir>\models` (`MainWindow.modelsDir`), not the
   working directory.
 
@@ -239,10 +276,12 @@ Direct dependencies are declared with SDK-style `<PackageReference>` entries in
 `VRC-OSC-Handy/VRC-OSC-Handy.csproj`.
 
 The current direct set (see the .csproj for exact pins) includes
-BuildSoft.OscCore 1.2.1.1, CefSharp.Wpf.NETCore 152.0.60, EmbedIO 3.5.2,
-log4net 3.4.0, NAudio 2.4.0, Newtonsoft.Json 13.0.4, SpotifyAPI.Web/Auth
-7.4.2, Unosquare.Swan.Lite 3.1.0, VRCOscLib 1.6.0, and Whisper.net 1.9.1 with
-its Windows CPU/CUDA/CUDA12 runtime packages. The old Framework-only `a-tg.*`
+BuildSoft.OscCore 1.2.1.1, EmbedIO 3.5.2, NAudio 2.4.0, Newtonsoft.Json
+13.0.4, SpotifyAPI.Web/Auth 7.4.2, VRCOscLib 1.6.0, and Whisper.net 1.9.1 with
+its CPU, Windows CUDA and Vulkan runtime packages (publish strips the
+arm64/x86/Linux engine copies). CefSharp (login window), log4net
+(unused) and the CUDA 12 runtime (never loaded) were removed to shrink the
+build from ~1.1 GB to ~155 MB. The old Framework-only `a-tg.*`
 VoiceMeeter packages have been replaced by a small in-tree wrapper under
 `VoiceMeeter/`.
 
@@ -252,8 +291,9 @@ a `<PackageReference>`: for a `net10.0-windows` WPF app these come from the
 Windows Desktop shared framework, not NuGet. Don't add explicit package
 references for them.
 
-Do not reintroduce `packages.config`, manual `HintPath` entries, or old-style
-CefSharp package references. For a clean restore, remove `bin/` and `obj/` and
+Do not reintroduce `packages.config`, `App.config` (its binding redirects and
+`<probing privatePath="lib"/>` were .NET Framework only), or manual
+`HintPath` entries. For a clean restore, remove `bin/` and `obj/` and
 run `dotnet restore` on Windows.
 
 If you touch any of the above again, keep the fix local — this codebase

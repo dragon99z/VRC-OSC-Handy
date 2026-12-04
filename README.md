@@ -23,7 +23,7 @@
 ## Features
 
 ### 🎵 Spotify Integration
-- OAuth2 authentication via an embedded CefSharp browser window
+- OAuth2 login in your default browser; the login is remembered, so later starts connect without a browser
 - High-frequency polling of the Spotify playback API to keep the chatbox progress bar in sync
 - Formats track name, artist, and progress information for the VRChat chatbox display
 
@@ -52,7 +52,7 @@
 | **OS** | Windows 10 / 11 (64-bit recommended) |
 | **.NET** | 10 (LTS) |
 | **Build Tool** | Visual Studio 2026 |
-| **Architecture** | `x64` required for the native CefSharp/Whisper/VoiceMeeter components |
+| **Architecture** | `x64` required for the native Whisper/VoiceMeeter components |
 | **VRChat** | OSC must be enabled in VRChat settings |
 | **VoiceMeeter** | Optional — only required for audio control features |
 | **Spotify Account** | Required for Spotify integration |
@@ -79,7 +79,7 @@ Restore the SDK-style NuGet dependencies. In Visual Studio use **Restore NuGet P
 
 ### 4. Set Build Configuration
 
-Set the build configuration to **Release** and the platform to **x64** for full compatibility with native dependencies (CefSharp, Whisper.net CUDA).
+Set the build configuration to **Release** and the platform to **x64** for full compatibility with native dependencies (Whisper.net CUDA).
 
 ### 5. Build and Run
 
@@ -179,13 +179,17 @@ rename the target avatar-parameter paths, but don't restructure the strips.
 |---|---|
 | `NAudio` | Microphone audio capture at 16 kHz |
 | `Whisper.net` | AI-powered speech-to-text (GGML models, CUDA support) |
-| `CefSharp.Wpf.NETCore` | Embedded Chromium browser for Spotify OAuth2 login |
-| `SpotifyAPI.Web` | Spotify playback data polling |
+| `SpotifyAPI.Web` / `.Auth` | Spotify playback data polling and the OAuth2 login callback server |
 | `BuildSoft.OscCore` | OSC packet encoding |
 | `VRCOscLib` | VRChat-specific OSC abstractions |
 | In-tree VoiceMeeter wrapper | VoiceMeeter Remote API access via the installed native DLL |
 
-Native dependencies are supplied through NuGet/runtime assets and the application targets Windows x64. The old post-build `lib/` relocation step was removed because modern .NET requires runtime and dependency metadata to remain alongside the executable.
+Native dependencies are supplied through NuGet/runtime assets and the application targets Windows x64. `dotnet publish` (and the release zips) keep only `VRC-OSC-Handy.exe` and its own files in the main folder and move every library into `lib\`; `LibFolder.cs` tells .NET to load them from there.
+
+Speech-to-text can run on the GPU. Pick the engine in the STT panel's **Runs on** dropdown, which only lists what your PC supports:
+- **GPU (CUDA)** for NVIDIA cards, needs the [NVIDIA CUDA Toolkit 13](https://developer.nvidia.com/cuda-downloads) (a **Get CUDA** button appears if it is missing).
+- **GPU (Vulkan)** for AMD, Intel and older NVIDIA cards, works with the normal graphics driver.
+- **CPU** everywhere, slowest.
 
 ---
 
@@ -229,7 +233,7 @@ see `CLAUDE.md`'s Architecture section for exactly what lives where.
 | [Application Lifecycle & Bootstrap](https://deepwiki.com/dragon99z/VRC-OSC-Handy/1.2-application-lifecycle-and-bootstrap) | App startup, CrashHandler, and MainWindow initialisation |
 | [Core Architecture](https://deepwiki.com/dragon99z/VRC-OSC-Handy/2-core-architecture) | MainWindow as integration hub and OSC UDP packet transmission |
 | [Configuration System](https://deepwiki.com/dragon99z/VRC-OSC-Handy/3-configuration-system) | `config.json` and `vrc_config.json` deep dive |
-| [Spotify Integration](https://deepwiki.com/dragon99z/VRC-OSC-Handy/4-spotify-integration) | OAuth2 flow, CefSharp browser, and playback polling loops |
+| [Spotify Integration](https://deepwiki.com/dragon99z/VRC-OSC-Handy/4-spotify-integration) | OAuth2 flow and playback polling loops |
 | [VoiceMeeter Integration](https://deepwiki.com/dragon99z/VRC-OSC-Handy/5-voicemeeter-integration) | RemoteControle wrapper and dirty-parameter polling |
 | [Speech-to-Text Integration](https://deepwiki.com/dragon99z/VRC-OSC-Handy/6-speech-to-text-(stt)-integration) | Whisper.net pipeline, GGML models, and async audio capture |
 | [Infrastructure & Utilities](https://deepwiki.com/dragon99z/VRC-OSC-Handy/7-infrastructure-and-utilities) | DebugLogger, CrashHandler, and ParticleSystem UI |
@@ -252,7 +256,7 @@ see `CLAUDE.md`'s Architecture section for exactly what lives where.
 1. Go to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create a new application.
 2. Set the redirect URI to exactly `http://127.0.0.1:5656/callback` — the app's embedded auth server is hard-coded to that address and port, so it must match. (Spotify rejects `localhost` redirect URIs as insecure; use the IP literal.)
 3. In VRC-OSC-Handy's Settings panel, enter your **Client ID** and **Client Secret** (this saves them into `config.json` for you).
-4. Click **Connect Spotify** — an embedded browser window will open for login.
+4. Click **Connect Spotify** — the Spotify login opens in your default browser. After you allow access, the app connects and remembers the login (`%AppData%\VRC Handy\spotify_token.json`), so the next start connects without opening the browser.
 
 ---
 
@@ -305,7 +309,6 @@ Full technical documentation is available on **DeepWiki**:
 
 - [Whisper.net](https://github.com/sandrohanea/whisper.net) — .NET bindings for OpenAI Whisper
 - [SpotifyAPI-NET](https://github.com/JohnnyCrazy/SpotifyAPI-NET) — Spotify Web API wrapper
-- [CefSharp](https://github.com/cefsharp/CefSharp) — Embedded Chromium for WPF
 - [VRCOscLib](https://github.com/ChanyaVRC/VRCOscLib) — VRChat OSC library
 - [NAudio](https://github.com/naudio/NAudio) — .NET audio library
 - VoiceMeeter by [VB-Audio](https://vb-audio.com/Voicemeeter/)

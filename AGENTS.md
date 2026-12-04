@@ -6,8 +6,8 @@ architectural walkthrough; this file is the quick operational contract.
 
 ## Environment reality check
 
-- Windows-only WPF app targeting .NET 10 (`net10.0-windows`) and x64. CefSharp,
-  VoiceMeeter, and Whisper use native Windows components, so the application is
+- Windows-only WPF app targeting .NET 10 (`net10.0-windows`) and x64.
+  VoiceMeeter and Whisper use native Windows components, so the application is
   not a cross-platform target. A Windows machine with the .NET 10 SDK / Visual
   Studio 2026 is the canonical build environment.
 - A test project already exists (`VRC-OSC-Handy.Tests/`, xunit, wired into
@@ -150,11 +150,15 @@ This is now an SDK-style project using `<PackageReference>` in
 `VRC-OSC-Handy/VRC-OSC-Handy.csproj`. Keep direct dependency versions pinned
 there and let NuGet resolve transitive dependencies.
 
-- CefSharp uses `CefSharp.Wpf.NETCore` 152.0.60 rather than the old
-  `.NET Framework` `CefSharp.Wpf` package.
-- Whisper uses the CPU runtime plus the Windows CUDA and CUDA 12 Windows
-  runtime packages. Cross-platform runtimes are intentionally not restored by
-  this Windows x64 application.
+- There is no embedded browser any more: the Spotify login opens in the
+  user's default browser (CefSharp was ~400 MB just for that window).
+- Whisper uses the CPU, Windows CUDA (13) and Vulkan runtime packages, one
+  per entry of the STT "Runs on" dropdown. Don't add the CUDA 12 runtime back
+  (~540 MB): CUDA 13 covers current NVIDIA cards and Vulkan covers the rest.
+- `dotnet publish` moves every library into `lib\`
+  (`MoveLibrariesToLibFolder` in the .csproj); `LibFolder.cs` resolves them
+  at runtime. `GenerateDependencyFile` is off because deps.json can't
+  describe that layout.
 - The legacy `a-tg.VmrapiDynWrap` / `a-tg.UnmanagedLibWrap` packages are not
   used. Their required subset of the VoiceMeeter Remote API is implemented in
   source under `VoiceMeeter/` using `NativeLibrary`.
