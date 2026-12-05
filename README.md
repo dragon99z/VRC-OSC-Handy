@@ -35,13 +35,20 @@
 ### 🎤 Speech-to-Text (STT) Integration
 - Powered by `Whisper.net` with GGML model support
 - Captures microphone audio at 16 kHz via `NAudio`
-- Supports CUDA-accelerated inference on NVIDIA GPUs (x64 build)
+- Runs on the GPU (CUDA for NVIDIA, Vulkan for AMD/Intel/older NVIDIA) or the CPU, picked in the **Runs on** dropdown
+- Downloads the chosen Whisper model automatically on first start
 - Transcribed text is automatically injected into the VRChat chatbox via the OSC engine
 
 ### ⚙️ OSC Engine
 - Built on `BuildSoft.OscCore` and `VRCOscLib`
 - Transmits UDP packets to VRChat's OSC endpoint
 - Supports custom VRChat avatar parameter mappings via `vrc_config.json`
+- Ready-made avatar phone (`OscHandy.unitypackage`) whose screen controls everything above — see [Avatar Setup](#avatar-setup-osc-handy-phone)
+
+### 🖥️ App
+- ⚙ Settings window: automatic updates and background particles on/off
+- Setup installs update themselves: at startup the app offers the latest GitHub release and installs it silently
+- Keyboard and screen-reader friendly: every control has an accessible name, Tab shows a focus outline, and Menu key / Shift+F10 opens the parameter editor like a right-click
 
 ---
 
@@ -50,17 +57,31 @@
 | Requirement | Details |
 |---|---|
 | **OS** | Windows 10 / 11 (64-bit recommended) |
-| **.NET** | 10 (LTS) |
-| **Build Tool** | Visual Studio 2026 |
+| **.NET** | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) to run; .NET 10 SDK to build |
+| **Build Tool** | Visual Studio 2026 (only to build from source) |
 | **Architecture** | `x64` required for the native Whisper/VoiceMeeter components |
 | **VRChat** | OSC must be enabled in VRChat settings |
 | **VoiceMeeter** | Optional — only required for audio control features |
 | **Spotify Account** | Required for Spotify integration |
-| **NVIDIA GPU** | Optional — enables CUDA-accelerated Whisper inference |
+| **GPU** | Optional — NVIDIA (CUDA 13) or any Vulkan-capable card speeds up Whisper |
 
 ---
 
-## Getting Started
+## Installation
+
+Download one of these from the [latest release](https://github.com/dragon99z/VRC-OSC-Handy/releases/latest):
+
+| File | What it is |
+|---|---|
+| `VRC-OSC-Handy-Setup.exe` | Full installer. Installs for your user (`%LOCALAPPDATA%\Programs`) or, as admin, for all users; shortcuts are optional |
+| `VRC-OSC-Handy-WebSetup.exe` | Small installer that downloads the latest app while installing |
+| `VRC-OSC-Handy-win-x64.zip` | Portable: unzip anywhere and run `VRC-OSC-Handy.exe` |
+
+Installs made with either setup check for a new release at startup, ask, and update themselves (turn this off in the ⚙ Settings window). The zip doesn't update itself.
+
+---
+
+## Building from Source
 
 ### 1. Clone the Repository
 
@@ -94,8 +115,9 @@ logic is included in the solution: `dotnet test VRC-OSC-Handy.sln -p:Platform=x6
 
 ## Configuration
 
-VRC-OSC-Handy stores its configuration in your local AppData directory (next
-to the executable, under `VRC Handy/`). Two JSON files control its behaviour.
+VRC-OSC-Handy stores its configuration in `%AppData%\VRC Handy\`. Two JSON
+files control its behaviour. (Whisper models go to `models\` and logs to
+`Logs\log_<date>.txt`, both next to the executable.)
 Both are normally edited through the app's own UI (the Settings panel), which
 writes the files back out for you — you don't need to hand-edit them, though
 you can since they're plain JSON.
@@ -286,6 +308,8 @@ The tool checks that VRCFury and Modular Avatar are installed and the avatar is 
 
 You don't need to edit your FX layer, menu or parameters: the prefab's VRCFury Full Controller merges its FX and Gesture layers, adds the **Phone** menu under `Addons`, and keeps every `Handy/*` parameter at its original name so this app can reach it.
 
+The phone uses the default parameter paths from `vrc_config.json`. If you rename a path in the app, the phone's control for it stops working.
+
 ### Use
 
 Open the Action Menu → **Addons → Phone**:
@@ -313,7 +337,7 @@ To fine-tune the hold, move `OffsetR`/`OffsetL` (under `AnchorR`/`AnchorL`), or 
 
 ## Speech-to-Text Models
 
-VRC-OSC-Handy uses [Whisper.net](https://github.com/sandrohanea/whisper.net) with GGML models. Download a model and place it in the expected models directory (the app will prompt you on first use).
+VRC-OSC-Handy uses [Whisper.net](https://github.com/sandrohanea/whisper.net) with GGML models. Pick one in the STT panel; models not on disk yet are marked "(downloadable)" and are downloaded into `models\` next to the executable the first time you start STT with them.
 
 | Model | Size | Speed | Accuracy |
 |---|---|---|---|
@@ -321,8 +345,9 @@ VRC-OSC-Handy uses [Whisper.net](https://github.com/sandrohanea/whisper.net) wit
 | `base` | ~142 MB | ⚡⚡ | ★★★☆☆ |
 | `small` | ~466 MB | ⚡ | ★★★★☆ |
 | `medium` | ~1.5 GB | 🐢 | ★★★★★ |
+| `large` (v1–v3, v3-turbo) | ~1.6–3 GB | 🐢🐢 | ★★★★★ |
 
-CUDA acceleration is automatically used when an NVIDIA GPU is detected (x64 build only).
+Where it runs is set by the **Runs on** dropdown (see [Dependencies](#dependencies)); after STT has started once, switching it needs an app restart.
 
 ---
 

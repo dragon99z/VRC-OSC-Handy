@@ -78,8 +78,9 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
 - Coverage is intentionally narrow: `VRCOSCTests.cs` exercises `VRCOSC`'s pure
   math/formatting helpers, and `LanguageMappingTests.cs` checks the
   `MicrophoneCapture.LANGUAGES`/`TO_LANGUAGE_CODE` dictionaries stay
-  consistent, and `ConfigFileTests.cs` covers the startup config migration
-  (`Config/ConfigFile.MergeDefaults`). Nothing that touches OSC sockets, Spotify, VoiceMeeter, or
+  consistent, `ConfigFileTests.cs` covers the startup config migration
+  (`Config/ConfigFile.MergeDefaults`), and `AppUpdaterTests.cs` covers the
+  release-tag comparison (`AppUpdater.IsNewer`). Nothing that touches OSC sockets, Spotify, VoiceMeeter, or
   Whisper is under test — those need real hardware/services. Follow this
   pattern (pure-function unit tests only) rather than trying to mock the
   integrations.
@@ -114,6 +115,9 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
     ID/secret settings UI.
   - `MainWindow.SttSettings.cs` — Whisper model/language pickers, the
     translate checkbox, and the clock.
+  - `MainWindow.Settings.cs` — the ⚙ button opening `SettingsWindow` and
+    `SetParticles`.
+  - `MainWindow.Accessibility.cs` — screen-reader live announcements.
   Add new MainWindow-owned UI logic to whichever of these files it belongs
   with, or start a new `MainWindow.<Area>.cs` file for a genuinely new area,
   rather than growing `MainWindow.xaml.cs` back into a god object.
@@ -308,6 +312,15 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
   on" after STT has run shows "Restart app to switch".
 - Models live in `<exe dir>\models` (`MainWindow.modelsDir`), not the
   working directory.
+
+## Avatar package
+
+`OscHandy.unitypackage` (repo root, user guide in `OscHandy-setup.md`) is a
+VRChat avatar phone built with VRCFury and Modular Avatar. Its prefab uses
+exactly the default `Handy/*` paths in `resource/vrc_config.json`, so those
+defaults are a contract with the package: changing one breaks the phone for
+users who never edited their config. The package is a binary built in Unity;
+edit it there, not here.
 
 ## NuGet packages
 

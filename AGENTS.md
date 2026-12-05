@@ -12,7 +12,8 @@ architectural walkthrough; this file is the quick operational contract.
   Studio 2026 is the canonical build environment.
 - A test project already exists (`VRC-OSC-Handy.Tests/`, xunit, wired into
   `VRC-OSC-Handy.sln`), but it only covers pure helper methods (`VRCOSC`'s
-  math/formatting helpers, `MicrophoneCapture`'s language dictionaries) —
+  math/formatting helpers, `MicrophoneCapture`'s language dictionaries,
+  `Config/ConfigFile.MergeDefaults`, `AppUpdater.IsNewer`) —
   nothing that touches OSC/Spotify/VoiceMeeter/Whisper. Add tests there when
   you touch similar pure logic; don't invent a *second* test project, and
   don't try to unit-test the hardware/network-facing integrations. CI
@@ -162,16 +163,36 @@ there and let NuGet resolve transitive dependencies.
 - The legacy `a-tg.VmrapiDynWrap` / `a-tg.UnmanagedLibWrap` packages are not
   used. Their required subset of the VoiceMeeter Remote API is implemented in
   source under `VoiceMeeter/` using `NativeLibrary`.
-- There is no `packages/` directory or `packages.config` restore step — the
-  SDK-style project restores via `<PackageReference>` only. A stale
-  `VRC-OSC-Handy/packages.config` file is still sitting in the repo from
-  before the migration; it isn't read by the build, but delete it rather
-  than treating its presence as license to add Framework-style references
-  back.
+- There is no `packages.config` restore step — the SDK-style project
+  restores via `<PackageReference>` only. Don't add Framework-style
+  references back.
 
 When changing dependencies, prefer direct PackageReference changes and then
 perform a clean NuGet restore. Do not add back Framework-only reference paths
 or package imports from the old project format.
+
+## Releases, installer and auto update
+
+- Every successful push to `master` makes CI tag the next `vX.Y.Z` and
+  publish a GitHub release (zip, setup, web setup). Don't push to `master`
+  unless a release is intended.
+- `installer/VRC-OSC-Handy.iss`: keep `AppId` unchanged (it identifies the
+  install for upgrades), and keep the zip named `VRC-OSC-Handy-win-x64.zip`
+  without a tag — the web setup downloads it from a fixed
+  `releases/latest/download/` URL.
+- `Func/AppUpdater.cs` only runs for setup installs (`unins000.exe` next to
+  the exe) and only picks releases that have a `*-Setup.exe` asset.
+- The app writes `models\` and `Logs\` next to its exe; the installer grants
+  users write access there. Keep new writable data under `%AppData%\VRC Handy\`
+  instead.
+
+## Avatar package (`OscHandy.unitypackage`)
+
+The Unity package in the repo root (setup in `OscHandy-setup.md`) is the
+avatar side of the app. Its prefab drives exactly the default `Handy/*`
+paths in `resource/vrc_config.json`. Changing or removing a default path
+there breaks the phone for everyone who didn't edit their config, so treat
+those defaults as a public contract.
 
 ## Commit hygiene
 
