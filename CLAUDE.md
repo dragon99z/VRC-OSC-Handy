@@ -92,7 +92,8 @@ files (`MainWindow.ConfigIO.cs`, `MainWindow.VoiceMeeterPanel.cs`,
   notes. To bump major/minor, tag the commit itself and push both
   together (`git tag v1.1.0` then `git push --atomic origin master v1.1.0`):
   a version tag on the pushed commit is used as-is. Pushes that change
-  nothing under `VRC-OSC-Handy/` or `installer/` (other than `*.md`) since
+  nothing under `VRC-OSC-Handy/`, `installer/` or `OscHandy.unitypackage`
+  (other than `*.md`) since
   the last tag only build and test; they make no release.
 
 ## Architecture (read before changing behavior)

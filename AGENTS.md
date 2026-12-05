@@ -174,9 +174,9 @@ or package imports from the old project format.
 ## Releases, installer and auto update
 
 - A successful push to `master` that changes the app since the last tag
-  (anything under `VRC-OSC-Handy/` or `installer/` except `*.md`) makes CI
-  tag the next `vX.Y.Z` and publish a GitHub release (zip, setup, web
-  setup). Doc, test and CI-only pushes just build and test.
+  (anything under `VRC-OSC-Handy/`, `installer/` or `OscHandy.unitypackage`
+  except `*.md`) makes CI tag the next `vX.Y.Z` and publish a GitHub release
+  (zip, setup, web setup, `OscHandy.unitypackage`). Doc, test and CI-only pushes just build and test.
 - `installer/VRC-OSC-Handy.iss`: keep `AppId` unchanged (it identifies the
   install for upgrades), and keep the zip named `VRC-OSC-Handy-win-x64.zip`
   without a tag — the web setup downloads it from a fixed

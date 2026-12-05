@@ -55,10 +55,10 @@ jobs:
             IFS=. read -r major minor patch <<< "${prev#v}"
             next="v$major.$minor.$((patch + 1))"
           fi
-          # App = the project and installer, minus Markdown files.
+          # App = the project, installer and avatar package, minus Markdown files.
           release=true
           if [ -z "$own" ] && [ -n "$prev" ] &&
-             git diff --quiet "$prev" HEAD -- VRC-OSC-Handy installer ':(exclude)*.md'; then
+             git diff --quiet "$prev" HEAD -- VRC-OSC-Handy installer OscHandy.unitypackage ':(exclude)*.md'; then
             release=false
             echo "No app changes since $prev: no release."
           fi
@@ -165,7 +165,7 @@ jobs:
           web_name="VRC-OSC-Handy-$TAG-WebSetup.exe"
           mv setup/VRC-OSC-Handy-Setup.exe "$setup_name"
           mv setup/VRC-OSC-Handy-WebSetup.exe "$web_name"
-          gh release create "$TAG" "$zip_name" "$setup_name" "$web_name" \
+          gh release create "$TAG" "$zip_name" "$setup_name" "$web_name" OscHandy.unitypackage \
             --title "VRC-OSC-Handy $TAG" \
             --notes-file notes.md \
             --target "$GITHUB_SHA"
