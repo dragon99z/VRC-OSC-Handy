@@ -23,6 +23,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       prev: ${{ steps.version.outputs.prev }}
+      release: ${{ steps.version.outputs.release }}
 
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +34,8 @@ jobs:
       # latest vX.Y.Z tag goes up by one (first one is v1.0.0). To bump major/minor,
       # tag the commit itself (git tag v1.1.0) and push both together
       # (git push --atomic origin master v1.1.0): that tag is used as-is.
-      # PR builds get the same number but aren't released.
+      # PR builds get the same number but aren't released. Pushes that change nothing
+      # the app is built from since the last tag (docs, tests, CI) aren't released either.
       - name: Version
         id: version
         shell: bash
@@ -53,6 +55,14 @@ jobs:
             IFS=. read -r major minor patch <<< "${prev#v}"
             next="v$major.$minor.$((patch + 1))"
           fi
+          # App = the project and installer, minus Markdown files.
+          release=true
+          if [ -z "$own" ] && [ -n "$prev" ] &&
+             git diff --quiet "$prev" HEAD -- VRC-OSC-Handy installer ':(exclude)*.md'; then
+            release=false
+            echo "No app changes since $prev: no release."
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "prev=$prev" >> "$GITHUB_OUTPUT"
           echo "tag=$next" >> "$GITHUB_OUTPUT"
           echo "Version: $next"
@@ -107,7 +117,7 @@ jobs:
   # Release notes are the commit messages since the previous tag.
   release:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.build.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
