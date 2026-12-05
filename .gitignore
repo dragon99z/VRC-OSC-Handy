@@ -365,3 +365,5 @@ MigrationBackup/
 FodyWeavers.xsd
 # Inno Setup output
 installer/Output/
+
+.codegraph/

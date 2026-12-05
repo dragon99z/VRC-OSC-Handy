@@ -102,7 +102,7 @@ you can since they're plain JSON.
 
 ### `config.json` — Application Settings
 
-Stores Spotify credentials and Whisper STT preferences:
+Stores Spotify credentials, Whisper STT preferences and general app settings:
 
 ```json
 {
@@ -114,7 +114,12 @@ Stores Spotify credentials and Whisper STT preferences:
   "STT": {
     "Model": 0,
     "Language": 0,
-    "Translate": false
+    "Translate": false,
+    "Runtime": ""
+  },
+  "General": {
+    "AutoUpdate": true,
+    "Particles": true
   }
 }
 ```
@@ -126,6 +131,9 @@ Stores Spotify credentials and Whisper STT preferences:
 | `STT.Model` | Index into the app's Whisper model dropdown (built from the Whisper.net `GgmlType` list — tiny/base/small/medium/large variants); pick it from the UI rather than guessing the index |
 | `STT.Language` | Index into the app's language dropdown (`auto`, `en`, `zh`, `de`, `es`, `ru`, `ko`, `fr`, `ja`, `pt`, `tr`, `pl`, `ca`, `nl`, and more) |
 | `STT.Translate` | Whether Whisper translates non-English speech to English instead of transcribing it as-is |
+| `STT.Runtime` | Engine chosen in the STT panel's **Runs on** dropdown (CUDA, Vulkan or CPU); empty means the best one this PC supports |
+| `General.AutoUpdate` | Check GitHub for a new release at startup and offer to install it (only for installs made with the setup) — toggle it in the ⚙ Settings window |
+| `General.Particles` | Show the animated background particles; turning it off also stops their per-frame work — toggle it in the ⚙ Settings window |
 
 On first launch the app copies these defaults out of its embedded resources;
 on every later launch it additively merges in any new keys the bundled
@@ -243,11 +251,54 @@ see `CLAUDE.md`'s Architecture section for exactly what lives where.
 
 ## VRChat OSC Setup
 
-1. Launch VRChat and navigate to **Settings → OSC**.
-2. Enable OSC and ensure the default port (`9000`) is set.
-3. Start VRC-OSC-Handy — it will automatically connect to VRChat's OSC endpoint.
+1. Launch VRChat and open **Action Menu → Options → OSC → Enabled**.
+2. Start VRC-OSC-Handy — it will automatically connect to VRChat's OSC endpoint (default port `9000`).
 
 > **Tip:** If you use a custom avatar with specific parameters, configure `vrc_config.json` to map those parameters to the application's functions.
+
+---
+
+## Avatar Setup (OSC Handy phone)
+
+`OscHandy.unitypackage` adds a phone to your avatar. You hold it in one hand and tap its touchscreen with the index finger of the other. Its pages show and control Spotify, VoiceMeeter, the clock and speech-to-text through this app. Full details are in [`OscHandy-setup.md`](OscHandy-setup.md).
+
+### Requirements
+
+Install these through the VRChat Creator Companion (VCC) or ALCOM before importing the package (the versions it was built with; newer should work):
+
+| Package | Version |
+|---|---|
+| VRChat SDK - Avatars (`com.vrchat.avatars`) | 3.10.6 |
+| VRCFury (`com.vrcfury.vrcfury`) | 1.1529.0 |
+| Modular Avatar (`nadena.dev.modular-avatar`) | 1.19.2 (1.19.0 minimum) |
+| lilToon (`jp.lilxyzw.liltoon`) | 2.4.1 |
+
+You also need Unity 2022.3.22f1 and a **humanoid** avatar (the phone anchors to the Humanoid Left Hand and Right Hand bones).
+
+### Install
+
+1. Import `OscHandy.unitypackage` (everything lands in `Assets/Osc Handy/`).
+2. In the Hierarchy, select your avatar (the object with the VRC Avatar Descriptor). You can skip this if the scene has only one avatar.
+3. Click **Tools → OSC Handy → Add to Selected Avatar**.
+4. Upload the avatar.
+
+The tool checks that VRCFury and Modular Avatar are installed and the avatar is humanoid, adds `OscHandy.prefab` under the avatar root, places the phone in each palm and scales it to the hand size. Running it again on the same avatar refits the grip instead of adding a second phone. To remove the phone, press Ctrl+Z right after adding it or delete the `OscHandy` object.
+
+You don't need to edit your FX layer, menu or parameters: the prefab's VRCFury Full Controller merges its FX and Gesture layers, adds the **Phone** menu under `Addons`, and keeps every `Handy/*` parameter at its original name so this app can reach it.
+
+### Use
+
+Open the Action Menu → **Addons → Phone**:
+
+- **Phone** shows the phone in your hand; **Left Hand** switches it to your left hand (off = right hand).
+- **Spotify / Voicemeeter / Other** submenus work the same controls as the screen.
+- On the screen, the home tiles open the Spotify, Voicemeeter (strips 0–4), Time and STT pages. **Back** and **Home** navigate; on a strip page, drag along the slider to change the gain. Lamps and gain bars show the state this app sends back.
+
+### Parameter cost
+
+Only 2 synced bits (`OscHandy/On`, `OscHandy/Left`), so others see the phone and which hand holds it. The touch receivers and all `Handy/*` OSC parameters are local only, so only you see the screen.
+
+To fine-tune the hold, move `OffsetR`/`OffsetL` (under `AnchorR`/`AnchorL`), or change the scale of `Phone` to resize it. Running the tool again overwrites these changes.
 
 ---
 
