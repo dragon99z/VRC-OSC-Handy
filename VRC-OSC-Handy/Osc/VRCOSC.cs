@@ -35,6 +35,13 @@ namespace VRC_OSC_Handy.Osc
         public async void Run(RemoteControle remoteControle)
         {
             chat_ct = ChatToken.Token;
+            // Changes made in VoiceMeeter or in this app's UI must reach the avatar too.
+            if (remoteControle != null)
+                remoteControle.ParametersChanged += () =>
+                {
+                    try { SyncParameter(remoteControle); }
+                    catch (Exception ex) { DebugLogger.LogWarning($"Avatar sync failed: {ex.Message}"); }
+                };
             _ = Task.Run(() => UpdateChat(), ChatToken.Token);
 
             // Every "Handy/..." avatar parameter change lands here. The parameter's OSC
@@ -79,6 +86,8 @@ namespace VRC_OSC_Handy.Osc
                     avatarConfig.Parameters.ParameterChanged += handler;
                 }
 
+                lock (syncLock)
+                    lastSent.Clear(); // new avatar: resend everything
                 SyncParameter(remoteControle);
                 DebugLogger.Log($"Avatar: {avatarConfig.Name}");
                 Application.Current?.Dispatcher.Invoke((Action)delegate
@@ -124,10 +133,19 @@ namespace VRC_OSC_Handy.Osc
             string paramName = param[1];
             string fullParam = $"{stripPath}.{paramName}";
 
+            // Skip values VoiceMeeter already has: that's our own SyncParameter echoing back.
             if (paramName.Equals("Gain"))
-                remoteControle.changeParameter(fullParam, TranslateValue(Convert.ToSingle(newValue)));
+            {
+                float gain = TranslateValue(Convert.ToSingle(newValue));
+                if (Math.Abs(remoteControle.getParameter(fullParam) - gain) > 0.05f)
+                    remoteControle.changeParameter(fullParam, gain);
+            }
             else
-                remoteControle.toggleBoolParameter(fullParam, Convert.ToBoolean(newValue));
+            {
+                bool on = Convert.ToBoolean(newValue);
+                if (remoteControle.getBoolParameter(fullParam) != on)
+                    remoteControle.toggleBoolParameter(fullParam, on);
+            }
         }
 
         private void HandleSpotifyParameter(string paramName, object newValue)
@@ -193,19 +211,30 @@ namespace VRC_OSC_Handy.Osc
 
         bool running = false;
 
+        // STT text waiting for room in the chatbox; sttPage is what is currently shown.
+        string sttQueue = "", sttPage = "", lastStt;
+        int sttPageTicks;
+        const int SttPageHoldTicks = 1; // each page stays ~2 ticks (3 s) before the next one
+
         public void UpdateChat()
         {
             while (!chat_ct.IsCancellationRequested)
             {
                 string msg = "";
+                string songName = null, songArtist = null;
+                bool playing = false;
 
                 var track = updateSpotify.track;
                 if (track?.Item != null) // Item is null during ads/private sessions
                 {
-                    (string name, int durationMs) = GetPlayingItemInfo(track);
+                    (string name, string artist, int durationMs) = GetPlayingItemInfo(track);
 
                     if (song && name != null)
-                        msg += track.IsPlaying ? $"-Playing: {name}-\n" : "-Paused-\n";
+                    {
+                        playing = track.IsPlaying;
+                        songName = name;
+                        songArtist = artist;
+                    }
 
                     if (progress && name != null && track.IsPlaying)
                     {
@@ -220,9 +249,50 @@ namespace VRC_OSC_Handy.Osc
                 if (time)
                     msg += DateTime.Now.ToString("T") + "\n"; // Windows long-time format, same as the UI clock
 
-                string sttText = msgSst;
-                if (stt && !string.IsNullOrEmpty(sttText))
-                    msg += sttText;
+                // The song line goes first; the artist is added only if everything still fits.
+                string line = "", withArtist = "";
+                if (songName != null)
+                {
+                    line = playing ? $"-Playing: {songName}-\n" : "-Paused-\n";
+                    withArtist = playing && !string.IsNullOrEmpty(songArtist) ? $"-Playing: {songName} by {songArtist}-\n" : line;
+                }
+
+                // STT gets whatever room is left. What doesn't fit stays queued and is shown
+                // on the following ticks (new transcripts queue up behind it).
+                string sttText = stt ? msgSst : null;
+                if (!string.IsNullOrEmpty(sttText) && !ReferenceEquals(sttText, lastStt))
+                {
+                    lastStt = sttText;
+                    sttQueue = sttQueue.Length > 0 ? sttQueue + " " + sttText.Trim() : sttText.Trim();
+                }
+                if (!stt)
+                {
+                    sttQueue = "";
+                    sttPage = "";
+                }
+                else if (sttQueue.Length > 0 && (sttPage == "" || ++sttPageTicks > SttPageHoldTicks))
+                {
+                    int budget = ChatLimit - line.Length - msg.Length;
+                    if (budget > 0)
+                    {
+                        int cut = sttQueue.Length;
+                        if (cut > budget)
+                        {
+                            int sp = sttQueue.LastIndexOf(' ', budget);
+                            cut = sp > 0 ? sp : budget;
+                            if (char.IsHighSurrogate(sttQueue[cut - 1]))
+                                cut--;
+                        }
+                        sttPage = sttQueue.Substring(0, cut).Trim();
+                        sttQueue = sttQueue.Substring(cut).TrimStart();
+                        sttPageTicks = 0;
+                    }
+                }
+                msg = line + msg + sttPage;
+                if (withArtist.Length > line.Length && msg.Length - line.Length + withArtist.Length <= ChatLimit)
+                    msg = withArtist + msg.Substring(line.Length);
+
+                msg = LimitChat(msg);
 
                 try
                 {
@@ -247,21 +317,35 @@ namespace VRC_OSC_Handy.Osc
             }
         }
 
+        // VRChat's chatbox rejects/cuts anything longer than this.
+        const int ChatLimit = 144;
+
+        // Last-resort guard: never hand VRChat more than ChatLimit characters.
+        internal static string LimitChat(string msg)
+        {
+            if (msg.Length <= ChatLimit)
+                return msg;
+            int cut = ChatLimit - 1;
+            if (char.IsHighSurrogate(msg[cut - 1])) // don't split an emoji
+                cut--;
+            return msg.Substring(0, cut) + "…";
+        }
+
         // Spotify reports the currently playing item as either a FullTrack or a
-        // FullEpisode - different types, but UpdateChat only ever needs their name and
-        // duration. Returns (null, 0) for anything else.
-        private static (string Name, int DurationMs) GetPlayingItemInfo(CurrentlyPlayingContext track)
+        // FullEpisode - different types, but UpdateChat only ever needs their name,
+        // artist (show for episodes) and duration. Returns (null, null, 0) for anything else.
+        private static (string Name, string Artist, int DurationMs) GetPlayingItemInfo(CurrentlyPlayingContext track)
         {
             switch (track.Item.Type)
             {
                 case ItemType.Track:
                     FullTrack fullTrack = (FullTrack)track.Item;
-                    return (fullTrack.Name, fullTrack.DurationMs);
+                    return (fullTrack.Name, string.Join(", ", fullTrack.Artists.Select(a => a.Name)), fullTrack.DurationMs);
                 case ItemType.Episode:
                     FullEpisode fullEpisode = (FullEpisode)track.Item;
-                    return (fullEpisode.Name, fullEpisode.DurationMs);
+                    return (fullEpisode.Name, fullEpisode.Show?.Name, fullEpisode.DurationMs);
                 default:
-                    return (null, 0);
+                    return (null, null, 0);
             }
         }
 
@@ -305,28 +389,44 @@ namespace VRC_OSC_Handy.Osc
             return (translatedValue + 60) * 2 / (12 + 60) - 1;
         }
 
+        readonly object syncLock = new object();
+        readonly System.Collections.Generic.Dictionary<string, object> lastSent = new System.Collections.Generic.Dictionary<string, object>();
+
+        // Sends only what changed since the last send, so it's cheap to call on every VoiceMeeter change.
+        private void Send(string name, object value)
+        {
+            if (lastSent.TryGetValue(name, out var old) &&
+                (value is float f ? old is float of && Math.Abs(f - of) < 0.001f : old.Equals(value)))
+                return;
+            lastSent[name] = value;
+            OscParameter.SendAvatarParameter(name, value);
+        }
+
         private void SyncParameter(RemoteControle remoteControle)
         {
-            // remoteControle is null when VoiceMeeter isn't installed (see MainWindow
-            // ctor) - skip the strip sync but still sync the Spotify state below.
-            // Uses the same layout table as the UI, so only buttons that exist are sent.
-            if (remoteControle != null && MainWindow.vmEditionLayouts.TryGetValue(remoteControle.type, out var layout))
+            lock (syncLock)
             {
-                for (int i = 0; i < layout.StripCount; i++)
+                // remoteControle is null when VoiceMeeter isn't installed (see MainWindow
+                // ctor) - skip the strip sync but still sync the Spotify state below.
+                // Uses the same layout table as the UI, so only buttons that exist are sent.
+                if (remoteControle != null && MainWindow.vmEditionLayouts.TryGetValue(remoteControle.type, out var layout))
                 {
-                    for (int j = 1; j <= layout.AButtonCount; j++)
-                        OscParameter.SendAvatarParameter($"Handy/Strip{i}/A{j}", remoteControle.getBoolParameter($"Strip[{i}].A{j}"));
-                    for (int j = 1; j <= layout.BButtonCount; j++)
-                        OscParameter.SendAvatarParameter($"Handy/Strip{i}/B{j}", remoteControle.getBoolParameter($"Strip[{i}].B{j}"));
+                    for (int i = 0; i < layout.StripCount; i++)
+                    {
+                        for (int j = 1; j <= layout.AButtonCount; j++)
+                            Send($"Handy/Strip{i}/A{j}", remoteControle.getBoolParameter($"Strip[{i}].A{j}"));
+                        for (int j = 1; j <= layout.BButtonCount; j++)
+                            Send($"Handy/Strip{i}/B{j}", remoteControle.getBoolParameter($"Strip[{i}].B{j}"));
 
-                    OscParameter.SendAvatarParameter($"Handy/Strip{i}/Mute", remoteControle.getBoolParameter($"Strip[{i}].Mute"));
-                    OscParameter.SendAvatarParameter($"Handy/Strip{i}/Gain", ReverseTranslateValue(remoteControle.getParameter($"Strip[{i}].Gain")));
+                        Send($"Handy/Strip{i}/Mute", remoteControle.getBoolParameter($"Strip[{i}].Mute"));
+                        Send($"Handy/Strip{i}/Gain", ReverseTranslateValue(remoteControle.getParameter($"Strip[{i}].Gain")));
+                    }
                 }
-            }
 
-            var track = updateSpotify.track;
-            if (track != null)
-                OscParameter.SendAvatarParameter("Handy/Spotify/PlayPause", track.IsPlaying);
+                var track = updateSpotify.track;
+                if (track != null)
+                    Send("Handy/Spotify/PlayPause", track.IsPlaying);
+            }
         }
     }
 }

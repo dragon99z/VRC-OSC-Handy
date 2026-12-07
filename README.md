@@ -8,6 +8,8 @@
 [![License](https://img.shields.io/github/license/dragon99z/VRC-OSC-Handy)](https://github.com/dragon99z/VRC-OSC-Handy)
 [![DeepWiki](https://img.shields.io/badge/docs-DeepWiki-orange)](https://deepwiki.com/dragon99z/VRC-OSC-Handy)
 
+![VRC-OSC-Handy main window](docs/screenshot.png)
+
 ---
 
 ## Overview

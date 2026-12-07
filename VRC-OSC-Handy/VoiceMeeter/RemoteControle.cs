@@ -34,6 +34,9 @@ namespace VRC_OSC_Handy.VoiceMeeter
         // and none after Logout. Never hold it across Dispatcher.Invoke (the UI thread takes it too).
         private readonly object apiLock = new object();
 
+        // Raised on the polling thread after VoiceMeeter reported a change (and once at startup).
+        public event Action ParametersChanged;
+
         public RemoteControle()
         {
             ct = updateToken.Token;
@@ -111,6 +114,8 @@ namespace VRC_OSC_Handy.VoiceMeeter
                 {
                     DebugLogger.LogWarning($"VoiceMeeter UI refresh failed: {ex.Message}");
                 }
+                if (dirty || firstPass)
+                    ParametersChanged?.Invoke();
                 firstPass = false;
                 Thread.Sleep(50);
             }

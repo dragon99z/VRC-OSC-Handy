@@ -91,7 +91,7 @@ namespace VRC_OSC_Handy.Wis
                 var engine = RuntimeOptions.LoadedLibrary;
                 DebugLogger.Log($"Whisper runtime: {engine}");
                 if (isRunning) // not stopped during the model download/load
-                    SetStatus($"STT active ({(engine == RuntimeLibrary.Cuda ? "CUDA" : engine == RuntimeLibrary.Cpu ? "CPU" : engine.ToString())})",
+                    SetStatus($"STT active ({(engine == RuntimeLibrary.Cuda ? "CUDA" : engine == RuntimeLibrary.Cpu ? "CPU" : engine == RuntimeLibrary.Vulkan ? "Vulkan" : engine.ToString())})",
                     Color.FromArgb(255, 0, 255, 0));
             }
             catch (Exception ex)

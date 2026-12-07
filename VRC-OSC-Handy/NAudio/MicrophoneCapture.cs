@@ -41,7 +41,7 @@ namespace VRC_OSC_Handy.NAudio
                 .WithLanguage(lang)
                 .Build();
 
-            DebugLogger.Log("Whisper initialized with CUDA backend.");
+            DebugLogger.Log($"Whisper initialized with {chosen.ToString()} backend.");
         }
 
         public void StartRecording()
@@ -90,7 +90,18 @@ namespace VRC_OSC_Handy.NAudio
                     var segment = resultEnumerator.Current;
                     var text = segment.Text;
 
-                    if (!string.IsNullOrWhiteSpace(text) && !text.Contains("[BLANK_AUDIO]") && text != " .")
+                    if (string.IsNullOrWhiteSpace(text) || text == " .")
+                        continue;
+
+                    // Non-speech markers Whisper emits ([BLANK_AUDIO], [silence], [MUSIC], (music)...):
+                    // debug log only, never the chatbox.
+                    string trimmed = text.Trim();
+                    if ((trimmed.StartsWith("[") && trimmed.EndsWith("]")) || (trimmed.StartsWith("(") && trimmed.EndsWith(")")))
+                    {
+                        DebugLogger.Log("[Ignored non-speech]: " + trimmed);
+                        continue;
+                    }
+
                     {
                         DebugLogger.Log("[Partial Transcript]: " + text);
                         VRCOSC.msgSst = text;
