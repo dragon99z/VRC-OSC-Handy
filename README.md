@@ -209,12 +209,19 @@ rename the target avatar-parameter paths, but don't restructure the strips.
 
 | Package | Purpose |
 |---|---|
-| `NAudio` | Microphone audio capture at 16 kHz |
-| `Whisper.net` | AI-powered speech-to-text (GGML models, CUDA support) |
-| `SpotifyAPI.Web` / `.Auth` | Spotify playback data polling and the OAuth2 login callback server |
-| `BuildSoft.OscCore` | OSC packet encoding |
-| `VRCOscLib` | VRChat-specific OSC abstractions |
-| In-tree VoiceMeeter wrapper | VoiceMeeter Remote API access via the installed native DLL |
+| [`NAudio`](https://github.com/naudio/NAudio) ([NuGet](https://www.nuget.org/packages/NAudio)) | Microphone audio capture at 16 kHz |
+| [`Whisper.net`](https://github.com/sandrohanea/whisper.net) ([NuGet](https://www.nuget.org/packages/Whisper.net)) | AI-powered speech-to-text (GGML models) |
+| [`Whisper.net.Runtime`](https://www.nuget.org/packages/Whisper.net.Runtime) / [`.Cuda.Windows`](https://www.nuget.org/packages/Whisper.net.Runtime.Cuda.Windows) / [`.Vulkan`](https://www.nuget.org/packages/Whisper.net.Runtime.Vulkan) | CPU, CUDA and Vulkan engines for Whisper |
+| [`SpotifyAPI.Web`](https://www.nuget.org/packages/SpotifyAPI.Web) / [`.Auth`](https://www.nuget.org/packages/SpotifyAPI.Web.Auth) ([GitHub](https://github.com/JohnnyCrazy/SpotifyAPI-NET)) | Spotify playback data polling and the OAuth2 login callback server |
+| [`EmbedIO`](https://github.com/unosquare/embedio) ([NuGet](https://www.nuget.org/packages/EmbedIO)) | Local web server for the Spotify login callback |
+| [`BuildSoft.OscCore`](https://github.com/Builder-Soft/OscCore) ([NuGet](https://www.nuget.org/packages/BuildSoft.OscCore)) | OSC packet encoding |
+| [`VRCOscLib`](https://github.com/ChanyaVRC/VRCOscLib) ([NuGet](https://www.nuget.org/packages/VRCOscLib)) | VRChat-specific OSC abstractions |
+| [`Newtonsoft.Json`](https://www.newtonsoft.com/json) ([NuGet](https://www.nuget.org/packages/Newtonsoft.Json)) | Config file (de)serialization |
+| [VoiceMeeter](https://vb-audio.com/Voicemeeter/) (optional) | Installed separately; the in-tree wrapper calls its Remote API DLL |
+| [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | Runs the app |
+| [Inno Setup 6](https://jrsoftware.org/isinfo.php) (build only) | Builds the installer |
+
+The avatar phone needs the Unity packages listed under [Avatar Setup](#requirements-1).
 
 Native dependencies are supplied through NuGet/runtime assets and the application targets Windows x64. `dotnet publish` (and the release zips) keep only `VRC-OSC-Handy.exe` and its own files in the main folder and move every library into `lib\`; `LibFolder.cs` tells .NET to load them from there.
 
@@ -292,25 +299,39 @@ Install these through the VRChat Creator Companion (VCC) or ALCOM before importi
 
 | Package | Version |
 |---|---|
-| VRChat SDK - Avatars (`com.vrchat.avatars`) | 3.10.6 |
-| VRCFury (`com.vrcfury.vrcfury`) | 1.1529.0 |
-| Modular Avatar (`nadena.dev.modular-avatar`) | 1.19.2 (1.19.0 minimum) |
-| lilToon (`jp.lilxyzw.liltoon`) | 2.4.1 |
+| [VRChat SDK - Avatars](https://vrchat.com/download/sdk3-avatars) (`com.vrchat.avatars`) | 3.10.6 |
+| [VRCFury](https://vrcfury.com/) (`com.vrcfury.vrcfury`) | 1.1529.0 |
+| [Modular Avatar](https://modular-avatar.nadena.dev/) (`nadena.dev.modular-avatar`) | 1.19.2 (1.19.0 minimum) |
+| [NDMF](https://ndmf.nadena.dev/) (`nadena.dev.ndmf`) | 1.15.1 (installed with Modular Avatar) |
+| [lilToon](https://lilxyzw.github.io/lilToon/) (`jp.lilxyzw.liltoon`) | 2.4.1 |
 
-You also need Unity 2022.3.22f1 and a **humanoid** avatar (the phone anchors to the Humanoid Left Hand and Right Hand bones).
+Get them with the [VRChat Creator Companion](https://vcc.docs.vrchat.com/) or [ALCOM](https://vrc-get.anatawa12.com/alcom/).
+
+You also need [Unity 2022.3.22f1](https://unity.com/releases/editor/archive) and a **humanoid** avatar (the phone anchors to the Humanoid Left Hand and Right Hand bones).
 
 ### Install
 
 1. Import `OscHandy.unitypackage` (everything lands in `Assets/Osc Handy/`).
-2. In the Hierarchy, select your avatar (the object with the VRC Avatar Descriptor). You can skip this if the scene has only one avatar.
-3. Click **Tools → OSC Handy → Add to Selected Avatar**.
-4. Upload the avatar.
+2. Click **Tools → OSC Handy → Editor**.
+3. Select your avatar in the Hierarchy (the object with the VRC Avatar Descriptor). The window's **Avatar** field follows your selection. You can skip this if the scene has only one avatar.
+4. Click **Add to avatar**.
+5. Upload the avatar.
 
-The tool checks that VRCFury and Modular Avatar are installed and the avatar is humanoid, adds `OscHandy.prefab` under the avatar root, places the phone in each palm and scales it to the hand size. Running it again on the same avatar refits the grip instead of adding a second phone. To remove the phone, press Ctrl+Z right after adding it or delete the `OscHandy` object.
+The window checks that VRCFury and Modular Avatar are installed and the avatar is humanoid, adds `OscHandy.prefab` under the avatar root, places the phone in each palm and scales it to the hand size. Pressing the button again on the same avatar refits the grip instead of adding a second phone. To remove the phone, press Ctrl+Z right after adding it or delete the `OscHandy` object.
 
-You don't need to edit your FX layer, menu or parameters: the prefab's VRCFury Full Controller merges its FX and Gesture layers, adds the **Phone** menu under `Addons`, and keeps every `Handy/*` parameter at its original name so this app can reach it.
+You don't need to edit your FX layer, menu or parameters: VRCFury, Modular Avatar and the OSC Handy build plugin merge everything at upload. The prefab's FX and Gesture layers are added, a `OscHandy/Layout` FX layer places the touch areas under the tiles, the **Phone** menu appears under `Addons`, and every `Handy/*` parameter keeps its original name so this app can reach it.
 
 The phone uses the default parameter paths from `vrc_config.json`. If you rename a path in the app, the phone's control for it stops working.
+
+### Customise
+
+The settings sit on the `OscHandyConfig` component of the `OscHandy` object (one per avatar) and are edited in **Tools → OSC Handy → Editor**:
+
+- **Layout**: drag the tiles of each screen (optional snap to grid), right-click a tile to hide, reset or remove it, add your own pictures, or set an own 512 x 1064 background.
+- **Look**: body colour and a Plastic, Metallic or Glass finish.
+- **Settings**: switch off Spotify, Voicemeeter, Time or speech to text, pick your Voicemeeter edition (Normal 2 strips, Banana 3, Potato 5) and type your own strip names.
+
+See [`OscHandy-setup.md`](OscHandy-setup.md) for every option.
 
 ### Use
 
@@ -324,7 +345,7 @@ Open the Action Menu → **Addons → Phone**:
 
 Only 2 synced bits (`OscHandy/On`, `OscHandy/Left`), so others see the phone and which hand holds it. The touch receivers and all `Handy/*` OSC parameters are local only, so only you see the screen.
 
-To fine-tune the hold, move `OffsetR`/`OffsetL` (under `AnchorR`/`AnchorL`), or change the scale of `Phone` to resize it. Running the tool again overwrites these changes.
+To fine-tune the hold, move `OffsetR`/`OffsetL` (under `AnchorR`/`AnchorL`), or change the scale of `Phone` to resize it. **Fit grip to hands again** overwrites these changes.
 
 ---
 
@@ -389,4 +410,15 @@ Full technical documentation is available on **DeepWiki**:
 - [SpotifyAPI-NET](https://github.com/JohnnyCrazy/SpotifyAPI-NET) — Spotify Web API wrapper
 - [VRCOscLib](https://github.com/ChanyaVRC/VRCOscLib) — VRChat OSC library
 - [NAudio](https://github.com/naudio/NAudio) — .NET audio library
+- [BuildSoft.OscCore](https://github.com/Builder-Soft/OscCore) — OSC library
+- [EmbedIO](https://github.com/unosquare/embedio) — embedded web server
+- [Newtonsoft.Json](https://www.newtonsoft.com/json) — JSON framework
 - VoiceMeeter by [VB-Audio](https://vb-audio.com/Voicemeeter/)
+
+Avatar phone (`OscHandy.unitypackage`):
+
+- [VRChat SDK - Avatars](https://vrchat.com/download/sdk3-avatars) — avatar SDK
+- [VRCFury](https://vrcfury.com/) ([GitHub](https://github.com/VRCFury/VRCFury)) — prefab and controller merging
+- [Modular Avatar](https://modular-avatar.nadena.dev/) ([GitHub](https://github.com/bdunderscore/modular-avatar)) and [NDMF](https://ndmf.nadena.dev/) ([GitHub](https://github.com/bdunderscore/ndmf)) by bd_ — non-destructive avatar tooling
+- [lilToon](https://lilxyzw.github.io/lilToon/) ([GitHub](https://github.com/lilxyzw/lilToon)) by lilxyzw — toon shader
+- [VRChat Creator Companion](https://vcc.docs.vrchat.com/) and [ALCOM](https://vrc-get.anatawa12.com/alcom/) — package managers
