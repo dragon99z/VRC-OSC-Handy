@@ -129,7 +129,11 @@ namespace VRC_OSC_Handy
         {
             (double headerRight, double buttonRight, double gainLabelRight) = vmStripRightMargins[stripIndex];
 
-            AddVmLabel($"Strip {stripIndex}", VmRowTop, headerRight);
+            string stripName = remoteControle.getStringParameter($"Strip[{stripIndex}].Label").Trim();
+            if (stripName.Length == 0) stripName = $"Strip {stripIndex}";
+            // Centered over the strip's buttons, 75px wide (the strip pitch) so long names
+            // fit, and the last strip's name stays inside the window.
+            AddVmLabel(stripName, VmRowTop, buttonRight - (75 - VmControlWidth) / 2, 75, TextAlignment.Center);
 
             double y = VmFirstButtonTop;
             for (int i = 1; i <= layout.AButtonCount; i++, y += VmRowHeight)
@@ -180,12 +184,15 @@ namespace VRC_OSC_Handy
             VM_Controller.Children.Add(gainSlider);
         }
 
-        private void AddVmLabel(string text, double top, double right)
+        private void AddVmLabel(string text, double top, double right, double width = VmControlWidth, TextAlignment align = TextAlignment.Left)
         {
             VM_Controller.Children.Add(new TextBlock
             {
                 Text = text,
-                Width = VmControlWidth,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                ToolTip = text,
+                TextAlignment = align,
+                Width = width,
                 Height = VmControlHeight,
                 Margin = new Thickness(0, top, right, 0),
                 Background = Brushes.Transparent,

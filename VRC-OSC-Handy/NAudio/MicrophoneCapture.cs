@@ -15,7 +15,7 @@ namespace VRC_OSC_Handy.NAudio
 {
     public class MicrophoneCapture
     {
-        private volatile WaveInEvent waveIn;
+        private volatile WaveIn waveIn;
         private WhisperFactory factory;
         private WhisperProcessor processor;
 
@@ -46,7 +46,7 @@ namespace VRC_OSC_Handy.NAudio
 
         public void StartRecording()
         {
-            waveIn = new WaveInEvent();
+            waveIn = new WaveIn();
             waveIn.WaveFormat = new WaveFormat(16000, 16, 1); // 16kHz, 16bit, mono
             waveIn.BufferMilliseconds = chunkDurationMs;
 
@@ -126,7 +126,7 @@ namespace VRC_OSC_Handy.NAudio
         private void WaveIn_RecordingStopped(object sender, StoppedEventArgs e)
         {
             // The sender, not the field: a restart after a timed-out stop has already replaced it.
-            var stopped = (WaveInEvent)sender;
+            var stopped = (WaveIn)sender;
             stopped.Dispose();
             if (waveIn == stopped)
                 waveIn = null;

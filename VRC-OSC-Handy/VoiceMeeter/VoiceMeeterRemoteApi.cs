@@ -29,7 +29,11 @@ namespace AtgDev.Voicemeeter
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         private delegate int VBVMR_SetParameterFloat(IntPtr paramNamePtr, float value);
 
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate int VBVMR_GetParameterStringA(IntPtr paramNamePtr, IntPtr buffer);
+
         private IntPtr _dllHandle;
+        private readonly VBVMR_GetParameterStringA _getParameterString;
         private readonly VBVMR_Login _login;
         private readonly VBVMR_Logout _logout;
         private readonly VBVMR_GetVoicemeeterType _getVoicemeeterType;
@@ -51,6 +55,7 @@ namespace AtgDev.Voicemeeter
                 _isParametersDirty = GetDelegate<VBVMR_IsParametersDirty>("VBVMR_IsParametersDirty");
                 _getParameterFloat = GetDelegate<VBVMR_GetParameterFloat>("VBVMR_GetParameterFloat");
                 _setParameterFloat = GetDelegate<VBVMR_SetParameterFloat>("VBVMR_SetParameterFloat");
+                _getParameterString = GetDelegate<VBVMR_GetParameterStringA>("VBVMR_GetParameterStringA");
             }
             catch
             {
@@ -80,6 +85,22 @@ namespace AtgDev.Voicemeeter
             finally
             {
                 Marshal.FreeHGlobal(paramNamePtr);
+            }
+        }
+
+        public string GetParameterString(string paramName)
+        {
+            IntPtr namePtr = Marshal.StringToHGlobalAnsi(paramName);
+            IntPtr buffer = Marshal.AllocHGlobal(512); // API writes at most 512 bytes
+            try
+            {
+                Marshal.WriteByte(buffer, 0);
+                return _getParameterString(namePtr, buffer) == 0 ? Marshal.PtrToStringAnsi(buffer) ?? "" : "";
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(namePtr);
+                Marshal.FreeHGlobal(buffer);
             }
         }
 

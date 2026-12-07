@@ -162,6 +162,12 @@ namespace VRC_OSC_Handy.VoiceMeeter
             }
         }
 
+        public string getStringParameter(string parameter)
+        {
+            lock (apiLock)
+                return _loggedOut != 0 ? "" : vmrApi.GetParameterString(parameter);
+        }
+
         public bool getBoolParameter(string parameter) => getParameter(parameter) >= 0.5;
 
         public void LogOut()
